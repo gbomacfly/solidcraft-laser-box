@@ -1,6 +1,6 @@
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 def mm(title, default, minimum=None, maximum=None, section=None, desc=None, when=None):
     d = {"type": "number", "title": title, "default": default, "minimum": minimum, "maximum": maximum,
@@ -21,7 +21,7 @@ TYPES = [
 
 props = {
     "typ": {"type": "string", "title": "Was bauen?", "default": "geschlossen",
-            "oneOf": [{"const": c, "title": t, "x-solidcraft-image": f"pictures/{c}.png"} for c, t in TYPES]},
+            "oneOf": [{"const": c, "title": t, "x-solidcraft-swatch": f"pictures/{c}.png"} for c, t in TYPES]},
     "name": {"type": "string", "title": "Name", "default": "Box", "maxLength": 40,
              "description": "Vorsilbe für Körper und Skizzen; ist sie schon vergeben, wird nummeriert.",
              "x-solidcraft-defaults": [{"when": only("kerftest"), "value": "Kerftest"}]},

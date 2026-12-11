@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.3.1
+- Typ-Auswahl ohne Scrollen: Die Bilder sind jetzt Kachel-Bilder (`x-solidcraft-swatch`) statt großer Vorschaubilder, alle fünf Typen passen ins Auswahlfenster.
+
 ## 0.3.0
 - Zweistufiger Dialog: **Laser-Box** öffnet zuerst nur die Typ-Auswahl mit Vorschaubildern, **Weiter** öffnet das Formular dieses Typs mit genau seinen Feldern, in fester Reihenfolge und mit aufklappbaren Abschnitten.
 - Jeder Typ ist ein eigener Befehl (`laser-box.geschlossen`, `.offen`, `.schiebedeckel`, `.scharnier`, `.kerftest`) für Skripte und MCP; `laser-box.box` mit `typ` und weiteren Werten baut weiterhin direkt.
