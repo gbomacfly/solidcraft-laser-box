@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"
@@ -27,6 +27,92 @@ BOX = {"not": {"field": "typ", "eq": "kerftest"}}
 
 def only(*types):
     return {"field": "typ", "in": list(types)} if len(types) > 1 else {"field": "typ", "eq": types[0]}
+
+
+def sheet_props(with_name):
+    S_SHEET = T("Platte", "Sheet")
+    S_LAY = T("Layouts", "Layouts")
+    props = {}
+    if with_name:
+        props["name"] = {"type": "string", "title": "Name", "default": "Laser", "maxLength": 40,
+                         "description": T("„Laser“ ergibt die Skizzen „Laser Platte 1 …“; gleichnamige alte Platten werden ersetzt.",
+                                          "\"Laser\" gives the sketches \"Laser sheet 1 …\"; old sheets of that name are replaced.")}
+    props.update({
+        "plattenbreite": mm(T("Plattenbreite", "Sheet width"), 400, 20, 5000, S_SHEET),
+        "plattenhoehe": mm(T("Plattenhöhe", "Sheet height"), 300, 20, 5000, S_SHEET),
+        "rand": mm(T("Randabstand", "Edge margin"), 5, 0, 100, S_SHEET,
+                   T("Freier Rand an allen vier Plattenkanten", "Free margin along all four sheet edges")),
+        "abstand": mm(T("Abstand der Teile", "Gap between parts"), 3, 0, 50, S_SHEET,
+                      T("Mindestabstand zwischen zwei Teilen", "Minimum distance between two parts")),
+        "drehen": {"type": "boolean", "title": T("Teile um 90° drehen erlaubt", "Allow turning parts by 90°"), "default": True,
+                   "x-solidcraft-section": S_SHEET,
+                   "description": T("Aus bei Holz mit Maserrichtung", "Turn off for wood with a grain direction")},
+        "skizzen": {"type": "string", "title": T("Laser-Layouts", "Laser layouts"), "default": "", "maxLength": 500,
+                    "x-solidcraft-section": S_LAY,
+                    "description": T("Skizzennamen, durch Komma getrennt. Leer = alle Laser-Layouts im Entwurf.",
+                                     "Sketch names, separated by commas. Empty = every laser layout in the design.")},
+    })
+    return props
+
+
+def build_exporter():
+    S_OUT = T("Ausgabe", "Output")
+    props = {
+        "format": {"type": "string", "title": T("Dateiformat", "File format"), "default": "dxf", "x-solidcraft-section": S_OUT, "oneOf": [
+            {"const": "dxf", "title": T("DXF (R12, Linien und Bögen)", "DXF (R12, lines and arcs)")},
+            {"const": "svg", "title": T("SVG (in mm)", "SVG (in mm)")},
+            {"const": "beide", "title": T("DXF und SVG", "DXF and SVG")}]},
+        "name": {"type": "string", "title": T("Dateiname", "File name"), "default": "Laser", "maxLength": 40, "x-solidcraft-section": S_OUT,
+                 "description": T("„Laser“ ergibt Laser-Platte-1.dxf, Laser-Platte-2.dxf … oder bei einer Datei Laser.dxf",
+                                  "\"Laser\" gives Laser-sheet-1.dxf, Laser-sheet-2.dxf … or Laser.dxf for one file")},
+        "aufteilung": {"type": "string", "title": T("Dateien", "Files"), "default": "je_platte", "x-solidcraft-section": S_OUT, "oneOf": [
+            {"const": "je_platte", "title": T("Eine Datei je Platte", "One file per sheet")},
+            {"const": "eine", "title": T("Alle Platten nebeneinander in einer Datei", "All sheets side by side in one file")}]},
+        "ebenen": {"type": "string", "title": T("Ebenen / Farben", "Layers / colours"), "default": "eine", "x-solidcraft-section": S_OUT, "oneOf": [
+            {"const": "eine", "title": T("Alles auf einer Ebene (rot)", "Everything on one layer (red)")},
+            {"const": "getrennt", "title": T("Außen OUTLINE (rot), innen CUT (blau)", "Outside OUTLINE (red), inside CUT (blue)")}]},
+        "rahmen": {"type": "boolean", "title": T("Plattenrahmen mitschreiben", "Include the sheet frame"), "default": False,
+                   "x-solidcraft-section": S_OUT,
+                   "description": T("Auf eigener Ebene FRAME (grau), zum Ausrichten; nicht schneiden",
+                                    "On its own layer FRAME (grey), for alignment; do not cut it")},
+    }
+    props.update(sheet_props(with_name=False))
+    pid = "laser-box-export" if LANG == "de" else "laser-box-export-en"
+    return pid, {
+        "id": pid,
+        "name": T("Laser-Box Export", "Laser-Box Export (English)"),
+        "version": VERSION,
+        "description": T(
+            "Schreibt die Laser-Layouts der Laser-Box verteilt auf Platten deiner Größe als DXF oder SVG: Datei › Exportieren › Laser-Platten. Format, Dateiname und Ordner wählst du im Dialog.",
+            "Writes the Laser-Box laser layouts, laid out on sheets of your size, as DXF or SVG: File › Export › Laser sheets. You choose the format, file name and folder in the dialog."),
+        "min_host_version": "0.61.0",
+        "updates": {"github": REPO},
+        "capabilities": ["formats@0.2"],
+        "runtime": {
+            "module": "laser-box-export.wasm",
+            "commands": ["document.inspect", "sketch.inspect"],
+            "entries": [{
+                "name": "platten",
+                "kind": "exporter",
+                "extensions": ["dxf", "svg"],
+                "label": T("Laser-Platten", "Laser sheets"),
+                "output": "files",
+                "input_schema": {
+                    "type": "object", "title": T("Laser-Platten exportieren", "Export laser sheets"),
+                    "description": T(
+                        "Verteilt die Teile aller Laser-Layouts platzsparend auf Platten der angegebenen Größe und schreibt sie in mm. "
+                        "Danach wählst du den Ordner (oder eine ZIP-Datei). Die Konturen sind schon kerf-kompensiert: in der Laser-Software keinen Ausgleich mehr einstellen.",
+                        "Lays the parts of all laser layouts out on as few sheets of the given size as possible and writes them in mm. "
+                        "Then you choose the folder (or a ZIP file). The contours are already kerf-compensated: set no compensation in the laser software."),
+                    "x-solidcraft-icon": "icons/laser-box.svg",
+                    "x-solidcraft-field-order": "declared",
+                    "x-solidcraft-sections": "collapsible",
+                    "properties": props,
+                },
+            }],
+            "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 64},
+        },
+    }
 
 
 def build():
@@ -194,49 +280,26 @@ def build():
         "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-Box"}],
     }
 
-    S_SHEET = T("Platte", "Sheet")
-    S_FILE = T("Datei", "File")
     export = {
-        "name": "dxf",
+        "name": "platten",
         "effect": "edit",
         "input_schema": {
-            "type": "object", "title": T("Laser-DXF für Plattengröße", "Laser DXF for a sheet size"),
+            "type": "object", "title": T("Laser-Platten anlegen", "Lay out laser sheets"),
             "description": T(
-                "Verteilt die Teile der Laser-Layouts platzsparend auf Platten der angegebenen Größe, legt je Platte eine Skizze "
-                "an (Plattenrahmen als Hilfslinie) und schreibt je Platte eine DXF in mm in den Export-Ordner. Den Ordner wählst du "
-                "beim Installieren, ändern unter Einstellungen › Plugins. Die Konturen sind schon kerf-kompensiert.",
-                "Lays the parts of the laser layouts out on as few sheets of the given size as possible, adds a sketch per sheet "
-                "(the sheet frame as construction geometry) and writes one DXF per sheet, in mm, into the export folder. You choose "
-                "the folder when installing; change it in Settings › Plugins. The contours are already kerf-compensated."),
+                "Verteilt die Teile der Laser-Layouts platzsparend auf Platten der angegebenen Größe und legt je Platte eine Skizze "
+                "unter den Layouts an (Plattenrahmen als Hilfslinie). Dateien schreibt Datei › Exportieren › Laser-Platten "
+                "(Plugin „Laser-Box Export“): dort wählst du Format, Name und Ordner.",
+                "Lays the parts of the laser layouts out on as few sheets of the given size as possible and adds one sketch per sheet "
+                "below the layouts (the sheet frame as construction geometry). Files are written by File › Export › Laser sheets "
+                "(plugin \"Laser-Box Export\"), where you choose the format, name and folder."),
             "x-solidcraft-icon": "icons/laser-box.svg",
             "x-solidcraft-preview": False,
             "x-solidcraft-field-order": "declared",
             "x-solidcraft-sections": "collapsible",
-            "x-solidcraft-submit-label": T("Exportieren", "Export"),
-            "properties": {
-                "plattenbreite": mm(T("Plattenbreite", "Sheet width"), 400, 20, 5000, S_SHEET),
-                "plattenhoehe": mm(T("Plattenhöhe", "Sheet height"), 300, 20, 5000, S_SHEET),
-                "rand": mm(T("Randabstand", "Edge margin"), 5, 0, 100, S_SHEET,
-                           T("Freier Rand an allen vier Plattenkanten", "Free margin along all four sheet edges")),
-                "abstand": mm(T("Abstand der Teile", "Gap between parts"), 3, 0, 50, S_SHEET,
-                              T("Mindestabstand zwischen zwei Teilen", "Minimum distance between two parts")),
-                "drehen": {"type": "boolean", "title": T("Teile um 90° drehen erlaubt", "Allow turning parts by 90°"), "default": True,
-                           "x-solidcraft-section": S_SHEET,
-                           "description": T("Aus bei Holz mit Maserrichtung", "Turn off for wood with a grain direction")},
-                "skizzen": {"type": "string", "title": T("Laser-Layouts", "Laser layouts"), "default": "", "maxLength": 500,
-                            "x-solidcraft-section": S_FILE,
-                            "description": T("Skizzennamen, durch Komma getrennt. Leer = alle Laser-Layouts im Entwurf.",
-                                             "Sketch names, separated by commas. Empty = every laser layout in the design.")},
-                "datei": {"type": "string", "title": T("Name", "Name"), "default": "Laser", "maxLength": 40,
-                          "x-solidcraft-section": S_FILE,
-                          "description": T("„Laser“ ergibt die Skizzen „Laser Platte 1 …“ und die Dateien Laser-Platte-1.dxf …; gleichnamige alte Platten werden ersetzt.",
-                                           "\"Laser\" gives the sketches \"Laser sheet 1 …\" and the files Laser-sheet-1.dxf …; old sheets of that name are replaced.")},
-                "ebenen": {"type": "string", "title": T("DXF-Ebenen", "DXF layers"), "default": "eine", "x-solidcraft-section": S_FILE, "oneOf": [
-                    {"const": "eine", "title": T("Alles auf Ebene 0", "Everything on layer 0")},
-                    {"const": "getrennt", "title": T("Außenkonturen OUTLINE, Innenkonturen CUT", "Outer contours OUTLINE, inner contours CUT")}]},
-            },
+            "x-solidcraft-submit-label": T("Anlegen", "Lay out"),
+            "properties": sheet_props(with_name=True),
         },
-        "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-DXF"}],
+        "slots": [{"kind": "ribbon", "name": "Model", "label": T("Laser-Platten", "Laser sheets")}],
     }
 
     pid = "laser-box" if LANG == "de" else "laser-box-en"
@@ -257,9 +320,9 @@ def build():
             "commands": ["document.inspect", "inspect.measure", "storage.get", "storage.patch", "plugin.preview",
                          "sketch.line", "sketch.circle.center",
                          "sketch.create", "sketch.insert_svg", "sketch.finish", "solid.extrude",
-                         "sketch.export_dxf", "sketch.insert_dxf", "sketch.construction", "timeline.delete"],
+                         "sketch.inspect", "sketch.insert_dxf", "sketch.construction", "timeline.delete"],
             "entries": [chooser] + [type_entry(t, title) for t, title in types] + [export],
-            "permissions": {"command_groups": ["file"], "files": [{"name": "export", "read": True, "write": True}]},
+            "permissions": {"command_groups": ["file"]},
             "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 256},
         },
     }
@@ -268,12 +331,12 @@ def build():
 def write(lang):
     global LANG
     LANG = lang
-    pid, manifest = build()
-    folder = os.path.join(HERE, pid)
-    os.makedirs(folder, exist_ok=True)
-    out = os.path.join(folder, "plugin.json")
-    json.dump(manifest, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
-    print(pid, len(open(out, "rb").read()), "bytes")
+    for pid, manifest in (build(), build_exporter()):
+        folder = os.path.join(HERE, pid)
+        os.makedirs(folder, exist_ok=True)
+        out = os.path.join(folder, "plugin.json")
+        json.dump(manifest, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
+        print(pid, len(open(out, "rb").read()), "bytes")
 
 
 if __name__ == "__main__":

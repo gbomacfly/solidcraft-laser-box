@@ -1,0 +1,1 @@
+{"entry": "platten", "design": "zwei-layouts.sc", "params": {"plattenbreite": 600, "plattenhoehe": 400, "name": "Regal"}, "expect": {"reply": {"result": {"platten": 1, "skizzen": ["Regal Platte 1"]}}}}

@@ -1,5 +1,5 @@
 # Builds, checks and tests both packages on every push and pull request. A tag such as v0.4.0
-# also publishes a release with laser-box.zip (German) and laser-box-en.zip (English),
+# also publishes a release with all four packages (German/English, boxes/export),
 # which SolidCraft offers as updates.
 name: CI
 
@@ -53,17 +53,18 @@ jobs:
           tar -xzf "$name.tar.gz" --strip-components=1 "$name/solidcraft-cli"
           rm "$name.tar.gz"
 
-      - name: Check both packages
+      - name: Check all packages
         run: |
-          for p in laser-box laser-box-en; do
+          for p in laser-box laser-box-en laser-box-export laser-box-export-en; do
             ./solidcraft-cli plugin check "$p"
             ./solidcraft-cli plugin check "dist/$p.zip"
           done
 
-      - name: Test both packages
+      - name: Test all packages
         run: |
-          ./solidcraft-cli plugin test laser-box --require-cases
-          ./solidcraft-cli plugin test laser-box-en --require-cases
+          for p in laser-box laser-box-en laser-box-export laser-box-export-en; do
+            ./solidcraft-cli plugin test "$p" --require-cases
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -71,6 +72,8 @@ jobs:
           path: |
             dist/laser-box.zip
             dist/laser-box-en.zip
+            dist/laser-box-export.zip
+            dist/laser-box-export-en.zip
           if-no-files-found: error
 
   release:
@@ -104,4 +107,4 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/laser-box.zip dist/laser-box-en.zip --verify-tag --title "Laser-Box $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+        run: gh release create "$GITHUB_REF_NAME" dist/laser-box.zip dist/laser-box-en.zip dist/laser-box-export.zip dist/laser-box-export-en.zip --verify-tag --title "Laser-Box $GITHUB_REF_NAME" --notes-file CHANGELOG.md

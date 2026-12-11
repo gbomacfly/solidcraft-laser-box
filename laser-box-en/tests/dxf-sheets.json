@@ -1,1 +1,0 @@
-{"entry": "dxf", "design": "zwei-layouts.sc", "params": {"plattenbreite": 300, "plattenhoehe": 200}, "expect": {"reply": {"result": {"sheets": 2, "part_count": 11}}, "files": ["export/Laser-sheet-1.dxf", "export/Laser-sheet-2.dxf"]}}

@@ -1,5 +1,13 @@
 # Changelog / Änderungen
 
+## 0.6.0
+- Export dialog: the new package **laser-box-export** (and `-en`) adds **File › Export › Laser sheets**. Its dialog sets the file format (DXF R12, SVG in mm, or both), the file name, one file per sheet or all sheets in one file, layers/colours and an optional sheet frame, then asks for the folder or a ZIP file. It needs no permissions.
+- The ribbon button is now **Laser sheets**: it lays the sheets out as sketches in the design and writes no files, so it no longer needs an export folder.
+- Layouts are read with `sketch.inspect`; edges are chained into contours before grouping, so holes stay with their part.
+- Export-Dialog: Das neue Paket **laser-box-export** (und `-en`) bringt **Datei › Exportieren › Laser-Platten**. Der Dialog legt Dateiformat (DXF R12, SVG in mm oder beides), Dateinamen, eine Datei je Platte oder alle in einer, Ebenen/Farben und einen optionalen Plattenrahmen fest und fragt danach nach dem Ordner oder einer ZIP-Datei. Es braucht keine Rechte.
+- Der Knopf im Ribbon heißt jetzt **Laser-Platten**: Er legt die Platten als Skizzen im Entwurf an und schreibt keine Dateien, braucht also keinen Export-Ordner mehr.
+- Layouts werden mit `sketch.inspect` gelesen; Kanten werden vor dem Gruppieren zu Konturen verkettet, damit Löcher bei ihrem Teil bleiben.
+
 ## 0.5.0
 - Laser DXF for a sheet size: a new **Laser-DXF** button lays the parts of all laser layouts out on as few sheets of a given width × height as possible (MaxRects with margin, gap and optional 90° turns), adds one sketch per sheet with the sheet frame as construction geometry and writes one DXF per sheet into an export folder approved at install. Old sheets of the same name are replaced.
 - Laser-DXF für eine Plattengröße: Der neue Knopf **Laser-DXF** verteilt die Teile aller Laser-Layouts auf möglichst wenige Platten der angegebenen Breite × Höhe (MaxRects mit Rand, Abstand und wahlweise 90°-Drehung), legt je Platte eine Skizze mit dem Plattenrahmen als Hilfslinie an und schreibt je Platte eine DXF in einen beim Installieren freigegebenen Export-Ordner. Alte Platten mit demselben Namen werden ersetzt.

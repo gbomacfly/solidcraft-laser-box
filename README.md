@@ -10,17 +10,21 @@ assembled) and as a flat laser layout in a sketch, with kerf compensation.
 
 ## Install
 
-The plugin comes in two languages, as two packages built from the same code:
+There are four packages built from the same code: the boxes and the file export, each in German and
+English.
 
-| Package | Language | File in the release |
-|---|---|---|
-| `laser-box` | German | `laser-box.zip` |
-| `laser-box-en` | English | `laser-box-en.zip` |
+| Package | What | Language | File in the release |
+|---|---|---|---|
+| `laser-box-en` | boxes, kerf test, laser sheets in the design | English | `laser-box-en.zip` |
+| `laser-box-export-en` | File › Export › Laser sheets | English | `laser-box-export-en.zip` |
+| `laser-box` | the same in German | German | `laser-box.zip` |
+| `laser-box-export` | the same in German | German | `laser-box-export.zip` |
 
-SolidCraft offers no translations for plugins and does not tell them the UI language, so you pick the
-language by picking the package. Install only one of the two.
+SolidCraft allows one kind of entry per plugin (commands *or* exporters), so the export is a package
+of its own. Plugins get neither translations nor the UI language, so you pick the language by the
+package: `laser-box-en` + `laser-box-export-en`, or the two German ones.
 
-In SolidCraft (0.61 or newer) open **Settings › Plugins** and install `laser-box-en.zip` from the
+In SolidCraft (0.61 or newer) open **Settings › Plugins** and install the two zips from the
 [releases](https://github.com/gbomacfly/solidcraft-laser-box/releases) with **Install plugin…**.
 SolidCraft then offers new releases as updates on its own.
 
@@ -117,42 +121,47 @@ gives the same instructions with the values of the comb it created.
 Each run is one undo step. Further boxes are placed to the right of the existing ones automatically;
 if the name is taken, it gets a number (Box, Box 2, …).
 
-## Laser DXF for a sheet size
+## Laser sheets and export
 
-The **Laser-DXF** button in the Model tab lays the parts of every laser layout in the design out on
-as few sheets of your material size as possible and writes one DXF per sheet:
+The parts of all laser layouts in the design are laid out on as few sheets of your material size as
+possible. Two places do this, with the same settings:
 
-- **Sheet width × sheet height**, **edge margin** (free along all four edges) and **gap between
-  parts**.
-- **Allow turning parts by 90°**: turn it off for wood with a grain direction.
-- **Laser layouts**: empty = every `… Laser layout` sketch in the design, or given names separated
-  by commas. Several boxes share the same sheets.
-- **Name**: `Laser` gives the sketches `Laser sheet 1, 2, …` and the files `Laser-sheet-1.dxf, …`.
-  Exporting again with the same name replaces the old sheets.
-- **DXF layers**: everything on layer 0, or outer contours on `OUTLINE` and inner contours on `CUT`
-  (handy for cutting the inside first).
+**File › Export › Laser sheets** (package `laser-box-export-en`) writes the files. Its dialog asks
+first:
+
+- **File format**: DXF (R12 with lines, arcs and circles; practically every laser program reads it),
+  SVG in mm, or both.
+- **File name**: `Laser` gives `Laser-sheet-1.dxf`, `Laser-sheet-2.dxf` …
+- **Files**: one per sheet, or all sheets side by side in one file (`Laser.dxf`).
+- **Layers / colours**: everything on one layer (red), or outer contours `OUTLINE` (red) and inner
+  contours `CUT` (blue), to cut the inside first.
+- **Include the sheet frame**: on its own layer `FRAME` (grey), for alignment.
+- **Sheet width × sheet height**, **edge margin**, **gap between parts**, **allow turning parts by
+  90°** (off for wood with a grain direction) and which **laser layouts** (empty = all).
+
+Then you choose the **folder** (or, with **.zip…**, a ZIP file and its name). The files are in mm
+and already kerf-compensated: set no compensation in the laser software.
+
+**Laser sheets** in the Model tab (package `laser-box-en`) adds the same layout as sketches
+`Laser sheet 1, 2, …` below the layouts, with the sheet frame as construction geometry: to look at
+and check in the design. Running it again with the same name replaces the old sheets.
 
 The layout works with the parts' bounding rectangles (MaxRects, several sort orders, the best one
 wins). Whatever touches in the layout stays together, such as the bars of the kerf measuring strip.
-A part too large for the sheet is reported with its size. The reply lists each sheet's file, number
-of parts and fill in percent.
-
-The design gets one sketch per sheet below the layouts, with the sheet frame as construction
-geometry; the DXF leaves the frame out. The files are in mm and already kerf-compensated, so set no
-compensation in the laser software.
-
-**Export folder:** SolidCraft lets plugins write only into folders you approve when installing.
-The install window asks for the folder `export`; change it in **Settings › Plugins**.
+A part too large for the sheet is reported with its size.
 
 Single layouts can still be exported directly: the sketch's context menu, or `sketch.export_dxf`
 with `{"sketch": "Box Laser layout", "path": "…"}`.
 
 ## Permissions
 
-The plugin needs the **file** command group, because `sketch.insert_svg`, `sketch.insert_dxf` and
-`sketch.export_dxf` are filed there. It writes files only through **Laser-DXF**, and only into the
-approved export folder; it reads no files. The live
-preview in the dialog does not get this group from SolidCraft; there the plugin draws the contours
+`laser-box` needs the **file** command group, because `sketch.insert_svg` and `sketch.insert_dxf`
+are filed there. It only uses it to insert generated contours as text into sketches; it reads and
+writes no files. `laser-box-export` needs no permissions at all: it only reads the design
+(`document.inspect`, `sketch.inspect`), and SolidCraft writes the files where you put them in the
+dialog.
+
+The live preview of the box dialogs does not get the **file** group from SolidCraft; there the plugin draws the contours
 directly as lines (arcs approximated, and with very many parts without holes and layout). **Create**
 always builds exactly. In the design it stores (plugin data) only the right edge of its layouts, so the
 next box lands beside them.
@@ -163,17 +172,19 @@ Requirements: Rust (`rustup` installs the Wasm target from `laser-box-src/rust-t
 `cargo install wasm-tools`, Python 3 and `solidcraft-cli` (ships with SolidCraft).
 
 ```sh
-./build.sh                                          # builds dist/laser-box.zip and dist/laser-box-en.zip
-solidcraft-cli plugin check laser-box && solidcraft-cli plugin test laser-box --require-cases
-solidcraft-cli plugin check laser-box-en && solidcraft-cli plugin test laser-box-en --require-cases
-(cd laser-box-src && cargo test --release)          # kerf offset
+./build.sh                                          # builds all four packages into dist/
+for p in laser-box laser-box-en laser-box-export laser-box-export-en; do
+  solidcraft-cli plugin check $p && solidcraft-cli plugin test $p --require-cases
+done
+(cd laser-box-src && cargo test --release)          # kerf offset, nesting, DXF/SVG/ZIP
 ```
 
-The language is the Cargo feature `en`: every text in `laser-box-src` sits side by side as
-`t!("deutsch", "english")`, and `gen_manifest.py all` writes both `plugin.json` files.
+Two Cargo features pick the variant: `en` the language (every text sits side by side as
+`t!("deutsch", "english")`) and `exporter` the export plugin (WIT world `exporter-plugin` instead of
+`command-plugin`). `gen_manifest.py all` writes all four `plugin.json` files.
 
-`cargo run --bin plan -- dxf '{"plattenbreite":300,"plattenhoehe":200}' a.dxf b.dxf` lays exported
-layouts out on sheets and writes the matching script to `script.json`.
+`cargo run --bin plan -- dxf '{"plattenbreite":300,"format":"beide"}' a.json b.json` lays layouts
+(`sketch.inspect` replies as `.json`, or `.dxf`) out on sheets and writes the export files to `sheets/`.
 
 `cargo run --bin plan --features en -- box '{"typ":"offen","faecher_x":"40*3"}'` (in `laser-box-src`)
 writes a `solidcraft-cli run` script (`script.json`) and the layout (`layout.svg`), without the SolidCraft GUI.
@@ -188,13 +199,14 @@ The release carries both zips.
 |---|---|
 | `laser-box/` | the German package: `plugin.json` (from `gen_manifest.py`), icon, preview pictures, test cases |
 | `laser-box-en/` | the English package: `plugin.json` and test cases; `build.sh` copies icon and pictures |
+| `laser-box-export/`, `laser-box-export-en/` | the export packages: `plugin.json` and test cases |
 | `laser-box-src/src/i18n.rs` | language switch (`t!`), number format and English reply keys |
 | `laser-box-src/src/geom.rs` | contours of lines and arcs, kerf offset, SVG |
 | `laser-box-src/src/panel.rs` | panels with finger-joint edges, corners, holes, position in space |
 | `laser-box-src/src/boxes.rs` | the box types, compartments and the kerf test |
-| `laser-box-src/src/nest.rs` | Laser DXF: read DXF, group parts, lay them out on sheets (MaxRects), write DXF |
+| `laser-box-src/src/nest.rs` | Laser sheets: read sketches, chain edges, group parts, lay them out (MaxRects), write DXF/SVG/ZIP |
 | `laser-box-src/src/plan.rs` | form values → SolidCraft commands (sketch, SVG import, extrusion) |
-| `laser-box-src/src/lib.rs` | the Wasm component (WIT `craft:plugin@0.2.0`) |
+| `laser-box-src/src/lib.rs` | the Wasm components (WIT `craft:plugin@0.2.0`): commands and exporter |
 
 ## License
 

@@ -213,6 +213,83 @@ fn push_poly(items: &mut Vec<Item>, pts: Vec<(P, f64)>, closed: bool) {
     items.push(Item::Poly { pts, closed });
 }
 
+fn reversed(pts: &[(P, f64)]) -> Vec<(P, f64)> {
+    let n = pts.len();
+    (0..n).map(|i| {
+        let k = n - 1 - i;
+        // der Bulge gehört zur Kante ab einem Knoten: rückwärts gehört er zum Vorgänger, mit Vorzeichen gedreht
+        let b = if k == 0 { 0.0 } else { -pts[k - 1].1 };
+        (pts[k].0, b)
+    }).collect()
+}
+
+/// Einzelne Kanten (offene Züge) an gemeinsamen Enden zu Konturen verketten; geschlossene
+/// Züge und Kreise bleiben, wie sie sind.
+pub fn chain(items: Vec<Item>) -> Vec<Item> {
+    const TOL: f64 = 1e-4;
+    let mut out = Vec::new();
+    let mut open: Vec<Vec<(P, f64)>> = Vec::new();
+    for it in items {
+        match it {
+            Item::Poly { pts, closed: false } if pts.len() >= 2 => open.push(pts),
+            other => out.push(other),
+        }
+    }
+    // Enden rastern, damit Nachbarn schnell gefunden werden
+    let key = |q: P| ((q.x / TOL / 10.0).round() as i64, (q.y / TOL / 10.0).round() as i64);
+    let mut ends: std::collections::HashMap<(i64, i64), Vec<usize>> = Default::default();
+    for (i, pts) in open.iter().enumerate() {
+        for q in [pts[0].0, pts[pts.len() - 1].0] {
+            let (kx, ky) = key(q);
+            ends.entry((kx, ky)).or_default().push(i);
+        }
+    }
+    let mut used = vec![false; open.len()];
+    let find = |q: P, used: &[bool], ends: &std::collections::HashMap<(i64, i64), Vec<usize>>| -> Option<(usize, bool)> {
+        let (kx, ky) = key(q);
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for &j in ends.get(&(kx + dx, ky + dy)).into_iter().flatten() {
+                    if used[j] {
+                        continue;
+                    }
+                    let pts = &open[j];
+                    if pts[0].0.dist(q) < TOL {
+                        return Some((j, false));
+                    }
+                    if pts[pts.len() - 1].0.dist(q) < TOL {
+                        return Some((j, true));
+                    }
+                }
+            }
+        }
+        None
+    };
+    for start in 0..open.len() {
+        if used[start] {
+            continue;
+        }
+        used[start] = true;
+        let mut cur = open[start].clone();
+        let mut closed = false;
+        loop {
+            let end = cur[cur.len() - 1].0;
+            if cur.len() > 2 && end.dist(cur[0].0) < TOL {
+                cur.pop();
+                closed = true;
+                break;
+            }
+            let Some((j, rev)) = find(end, &used, &ends) else { break };
+            used[j] = true;
+            let next = if rev { reversed(&open[j]) } else { open[j].clone() };
+            cur.pop();
+            cur.extend(next);
+        }
+        out.push(Item::Poly { pts: cur, closed });
+    }
+    out
+}
+
 /// Ein Teil: alles, was sich berührt oder überlappt (Außenkontur, Löcher, gemeinsame Schnitte).
 #[derive(Clone, Debug)]
 pub struct Part {
@@ -438,58 +515,73 @@ pub fn items_dxf(items: &[Item]) -> String {
     s
 }
 
-/// Ein ausgelegtes Blatt.
-pub struct SheetOut {
-    pub sketch: String,
-    pub file: String,
-    /// Weltlage der Skizzenebene (linke untere Plattenecke)
-    pub origin: [f64; 3],
-    pub parts_dxf: String,
-    pub frame_dxf: String,
+/// Kurven aus der Antwort von `sketch.inspect` (Linien, Bögen gegen den Uhrzeigersinn, Kreise;
+/// Hilfsgeometrie bleibt draußen). Andere Kurvenarten zählt `skipped`.
+pub fn items_from_inspect(v: &Value) -> (Vec<Item>, usize) {
+    let pt = |c: &Value, k: &str| -> Option<P> {
+        let a = c.get(k)?.as_array()?;
+        Some(p(a.first()?.as_f64()?, a.get(1)?.as_f64()?))
+    };
+    let mut items = Vec::new();
+    let mut skipped = 0;
+    for c in v.get("curves").and_then(Value::as_array).into_iter().flatten() {
+        if c.get("construction").and_then(Value::as_bool).unwrap_or(false) {
+            continue;
+        }
+        match c.get("type").and_then(Value::as_str) {
+            Some("line") => match (pt(c, "start_at"), pt(c, "end_at")) {
+                (Some(a), Some(b)) => items.push(Item::Poly { pts: vec![(a, 0.0), (b, 0.0)], closed: false }),
+                _ => skipped += 1,
+            },
+            Some("circle") => match (pt(c, "center_at"), c.get("radius").and_then(Value::as_f64)) {
+                (Some(m), Some(r)) => items.push(Item::Circle { c: m, r }),
+                _ => skipped += 1,
+            },
+            Some("arc") => match (pt(c, "center_at"), pt(c, "start_at"), pt(c, "end_at")) {
+                (Some(m), Some(a), Some(b)) => {
+                    let a0 = (a.y - m.y).atan2(a.x - m.x);
+                    let a1 = (b.y - m.y).atan2(b.x - m.x);
+                    let mut sweep = (a1 - a0).rem_euclid(std::f64::consts::TAU);
+                    if sweep < 1e-9 {
+                        sweep = std::f64::consts::TAU;
+                    }
+                    // in zwei Hälften: ein Bulge beschreibt höchstens einen Halbkreis eindeutig
+                    let r = a.dist(m);
+                    let half = a0 + sweep / 2.0;
+                    let mid = p(m.x + r * half.cos(), m.y + r * half.sin());
+                    let b4 = (sweep / 8.0).tan();
+                    items.push(Item::Poly { pts: vec![(a, b4), (mid, b4), (b, 0.0)], closed: false });
+                }
+                _ => skipped += 1,
+            },
+            _ => skipped += 1,
+        }
+    }
+    (items, skipped)
+}
+
+/// Ein Element auf einer Platte; `outer`: Außenkontur (sonst innen liegend).
+#[derive(Clone, Debug)]
+pub struct Placed {
+    pub item: Item,
+    pub outer: bool,
+}
+
+pub struct Sheet {
+    pub items: Vec<Placed>,
     pub parts: usize,
     pub fill: f64,
 }
 
-pub struct ExportPlan {
-    pub delete: Vec<String>,
-    pub sheets: Vec<SheetOut>,
-    pub reply: Value,
+pub struct Nested {
+    pub sheets: Vec<Sheet>,
+    pub parts: usize,
+    /// kleinstes y aller Layouts (für die Lage der Platten-Skizzen)
+    pub lowest: f64,
 }
 
-pub struct ExportParams {
-    pub w: f64,
-    pub h: f64,
-    pub margin: f64,
-    pub gap: f64,
-    pub rotate: bool,
-    pub roles: bool,
-    pub prefix: String,
-}
-
-pub fn safe_file_name(s: &str) -> String {
-    let mut out = String::new();
-    for ch in s.trim().chars() {
-        if ch.is_alphanumeric() || ch == '-' || ch == '_' {
-            out.push(ch);
-        } else if (ch == ' ' || ch == '.') && !out.ends_with('-') {
-            out.push('-');
-        }
-    }
-    let out = out.trim_matches('-').to_string();
-    if out.is_empty() { t!("Laser-Platte", "Laser-sheet").to_string() } else { out }
-}
-
-fn r2(v: f64) -> f64 {
-    (v * 100.0).round() / 100.0
-}
-
-/// Sheet-Name einer Platte; daran erkennt ein späterer Export die eigenen Skizzen wieder.
-pub fn sheet_sketch_name(prefix: &str, n: usize) -> String {
-    format!("{prefix} {} {n}", t!("Platte", "sheet"))
-}
-
-/// `layouts`: (Skizzenname, DXF-Text). `taken`: Namen im Entwurf (für alte Platten-Skizzen).
-pub fn plan_export(layouts: &[(String, String)], ep: &ExportParams, taken: &[String]) -> Result<ExportPlan, (String, String)> {
+/// Teile der Layouts auf Platten verteilen. `layouts`: (Name, Kurven).
+pub fn nest(layouts: &[(String, Vec<Item>)], ep: &ExportParams) -> Result<Nested, (String, String)> {
     if layouts.is_empty() {
         return Err(("skizzen".into(), t!("Keine Laser-Layouts gefunden. Erst eine Box mit Laser-Layout erzeugen.", "No laser layouts found. Create a box with a laser layout first.").into()));
     }
@@ -504,12 +596,11 @@ pub fn plan_export(layouts: &[(String, String)], ep: &ExportParams, taken: &[Str
     }
     let mut parts: Vec<Part> = Vec::new();
     let mut lowest = 0.0_f64;
-    for (li, (name, dxf)) in layouts.iter().enumerate() {
-        let items = parse_dxf(dxf).map_err(|m| ("skizzen".to_string(), format!("{name}: {m}")))?;
+    for (li, (name, items)) in layouts.iter().enumerate() {
         if items.is_empty() {
             return Err(("skizzen".into(), t!(format!("{name}: die Skizze enthält nichts zum Schneiden"), format!("{name}: the sketch holds nothing to cut"))));
         }
-        let ps = cluster(items, li);
+        let ps = cluster(chain(items.clone()), li);
         for pt in &ps {
             lowest = lowest.min(pt.bbox.lo.y);
         }
@@ -529,65 +620,440 @@ pub fn plan_export(layouts: &[(String, String)], ep: &ExportParams, taken: &[Str
     if layout.sheets.len() > 35 {
         return Err(("plattenbreite".into(), t!(format!("Das wären {} Platten; höchstens 35 auf einmal. Größere Platten wählen oder weniger Layouts angeben.", layout.sheets.len()), format!("That would be {} sheets; at most 35 at once. Choose larger sheets or fewer layouts.", layout.sheets.len()))));
     }
-
-    let prefix = ep.prefix.trim();
-    let prefix = if prefix.is_empty() { "Laser" } else { prefix };
-    // alte Platten-Skizzen desselben Namens ersetzen
-    let delete: Vec<String> = taken
-        .iter()
-        .filter(|n| {
-            n.strip_prefix(&format!("{prefix} {} ", t!("Platte", "sheet"))).is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()))
-        })
-        .cloned()
-        .collect();
-
-    // Platten unter die Layouts legen (Layouts liegen ab y = −20 nach unten)
-    let top = -20.0 + lowest - 40.0;
     let mut sheets = Vec::new();
-    let mut summary = Vec::new();
-    for (si, placed) in layout.sheets.iter().enumerate() {
+    for placed in &layout.sheets {
         let mut items = Vec::new();
         let mut area = 0.0;
         for &(pi, x, y, rot) in placed {
             let pt = &parts[pi];
-            // Teil-Box an (margin + x, margin + y) setzen, gedreht um 90°
-            let d = if rot {
-                // gedreht: (x, y) → (−y, x); die Box beginnt dann bei (−hi.y, lo.x)
-                p(ep.margin + x + pt.bbox.hi.y, ep.margin + y - pt.bbox.lo.x)
-            } else {
-                p(ep.margin + x - pt.bbox.lo.x, ep.margin + y - pt.bbox.lo.y)
-            };
-            items.extend(pt.items.iter().map(|it| it.moved(rot, d)));
+            // Teil-Box an (margin + x, margin + y) setzen; gedreht: (x, y) → (−y, x)
+            let d = if rot { p(ep.margin + x + pt.bbox.hi.y, ep.margin + y - pt.bbox.lo.x) } else { p(ep.margin + x - pt.bbox.lo.x, ep.margin + y - pt.bbox.lo.y) };
+            let boxes: Vec<BBox> = pt.items.iter().map(Item::bbox).collect();
+            for (k, it) in pt.items.iter().enumerate() {
+                // innen liegt, was ganz in der Box eines anderen Elements desselben Teils steckt
+                let inner = boxes.iter().enumerate().any(|(j, o)| {
+                    j != k
+                        && boxes[k].lo.x > o.lo.x + 1e-6
+                        && boxes[k].lo.y > o.lo.y + 1e-6
+                        && boxes[k].hi.x < o.hi.x - 1e-6
+                        && boxes[k].hi.y < o.hi.y - 1e-6
+                });
+                items.push(Placed { item: it.moved(rot, d), outer: !inner });
+            }
             area += pt.bbox.w() * pt.bbox.h();
         }
-        let frame = Item::Poly { pts: vec![(p(0.0, 0.0), 0.0), (p(ep.w, 0.0), 0.0), (p(ep.w, ep.h), 0.0), (p(0.0, ep.h), 0.0)], closed: true };
-        let n = si + 1;
-        let fill = area / (ep.w * ep.h);
-        let file = format!("{}.dxf", safe_file_name(&sheet_sketch_name(prefix, n)));
-        summary.push(json!({"platte": n, "datei": file, "teile": placed.len(), "belegung_prozent": (fill * 1000.0).round() / 10.0}));
-        sheets.push(SheetOut {
-            sketch: sheet_sketch_name(prefix, n),
-            file,
-            origin: [si as f64 * (ep.w + 20.0), top - ep.h, 0.0],
-            parts_dxf: items_dxf(&items),
-            frame_dxf: items_dxf(&[frame]),
-            parts: placed.len(),
-            fill,
-        });
+        sheets.push(Sheet { items, parts: placed.len(), fill: area / (ep.w * ep.h) });
     }
-    let reply = json!({
-        "platten": sheets.len(),
+    Ok(Nested { sheets, parts: parts.len(), lowest })
+}
+
+fn frame_item(w: f64, h: f64, at: P) -> Item {
+    Item::Poly { pts: vec![(at, 0.0), (p(at.x + w, at.y), 0.0), (p(at.x + w, at.y + h), 0.0), (p(at.x, at.y + h), 0.0)], closed: true }
+}
+
+/// Ein ausgelegtes Blatt als Skizze im Entwurf.
+pub struct SheetOut {
+    pub sketch: String,
+    /// Weltlage der Skizzenebene (linke untere Plattenecke)
+    pub origin: [f64; 3],
+    pub parts_dxf: String,
+    pub frame_dxf: String,
+}
+
+pub struct ExportPlan {
+    pub delete: Vec<String>,
+    pub sheets: Vec<SheetOut>,
+    pub reply: Value,
+}
+
+pub struct ExportParams {
+    pub w: f64,
+    pub h: f64,
+    pub margin: f64,
+    pub gap: f64,
+    pub rotate: bool,
+    pub roles: bool,
+    pub prefix: String,
+}
+
+impl ExportParams {
+    pub fn from_json(v: &Value) -> ExportParams {
+        let num = |k: &str, d: f64| v.get(k).and_then(Value::as_f64).unwrap_or(d);
+        ExportParams {
+            w: num("plattenbreite", 400.0),
+            h: num("plattenhoehe", 300.0),
+            margin: num("rand", 5.0).max(0.0),
+            gap: num("abstand", 3.0).max(0.0),
+            rotate: v.get("drehen").and_then(Value::as_bool).unwrap_or(true),
+            roles: v.get("ebenen").and_then(Value::as_str) == Some("getrennt"),
+            prefix: v.get("name").or_else(|| v.get("datei")).and_then(Value::as_str).unwrap_or("").to_string(),
+        }
+    }
+    fn prefix(&self) -> &str {
+        let p = self.prefix.trim();
+        if p.is_empty() { "Laser" } else { p }
+    }
+}
+
+pub fn safe_file_name(s: &str) -> String {
+    let mut out = String::new();
+    for ch in s.trim().chars() {
+        if ch.is_alphanumeric() || ch == '-' || ch == '_' {
+            out.push(ch);
+        } else if (ch == ' ' || ch == '.') && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_matches('-').to_string();
+    if out.is_empty() { "Laser".to_string() } else { out }
+}
+
+fn r2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+/// Name einer Platte; daran erkennt ein späterer Lauf die eigenen Skizzen wieder.
+pub fn sheet_sketch_name(prefix: &str, n: usize) -> String {
+    format!("{prefix} {} {n}", t!("Platte", "sheet"))
+}
+
+/// Welche Skizzen als Layouts gelten: die genannten oder alle `… Laser-Layout` / `… Laser layout`.
+pub fn pick_layouts(names: &[String], wanted: &str) -> Result<Vec<String>, (String, String)> {
+    let wanted: Vec<String> = wanted.split([',', ';', '\n']).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    if wanted.is_empty() {
+        return Ok(names.iter().filter(|n| n.ends_with(" Laser-Layout") || n.ends_with(" Laser layout")).cloned().collect());
+    }
+    for w in &wanted {
+        if !names.contains(w) {
+            return Err(("skizzen".into(), t!(format!("Keine Skizze „{w}“ im Entwurf"), format!("No sketch \"{w}\" in the design"))));
+        }
+    }
+    Ok(wanted)
+}
+
+fn summary(nested: &Nested, ep: &ExportParams, layouts: &[(String, Vec<Item>)]) -> Value {
+    json!({
+        "platten": nested.sheets.len(),
         "plattengroesse_mm": [r2(ep.w), r2(ep.h)],
-        "anzahl_teile": parts.len(),
+        "anzahl_teile": nested.parts,
         "layouts": layouts.iter().map(|l| l.0.clone()).collect::<Vec<_>>(),
-        "ebenen": if ep.roles { "OUTLINE / CUT" } else { "0" },
-        "dateien": summary,
-        "hinweis": t!(
-            "Je Platte eine DXF in mm im Export-Ordner; der Plattenrahmen ist Hilfsgeometrie und wird nicht geschnitten. Die Konturen sind schon kerf-kompensiert, in der Laser-Software keinen Ausgleich mehr einstellen.",
-            "One DXF per sheet, in mm, in the export folder; the sheet frame is construction geometry and is not cut. The contours are already kerf-compensated, so set no compensation in the laser software."
-        ),
-    });
+        "belegung_prozent": nested.sheets.iter().map(|s| (s.fill * 1000.0).round() / 10.0).collect::<Vec<_>>(),
+    })
+}
+
+/// Platten als Skizzen im Entwurf (Befehl „Laser-Platten“). `taken`: Namen im Entwurf.
+pub fn plan_export(layouts: &[(String, Vec<Item>)], ep: &ExportParams, taken: &[String]) -> Result<ExportPlan, (String, String)> {
+    let nested = nest(layouts, ep)?;
+    let prefix = ep.prefix();
+    // alte Platten-Skizzen desselben Namens ersetzen
+    let delete: Vec<String> = taken
+        .iter()
+        .filter(|n| n.strip_prefix(&format!("{prefix} {} ", t!("Platte", "sheet"))).is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit())))
+        .cloned()
+        .collect();
+    // Platten unter die Layouts legen (Layouts liegen ab y = −20 nach unten)
+    let top = -20.0 + nested.lowest - 40.0;
+    let sheets = nested
+        .sheets
+        .iter()
+        .enumerate()
+        .map(|(si, sh)| SheetOut {
+            sketch: sheet_sketch_name(prefix, si + 1),
+            origin: [si as f64 * (ep.w + 20.0), top - ep.h, 0.0],
+            parts_dxf: items_dxf(&sh.items.iter().map(|p| p.item.clone()).collect::<Vec<_>>()),
+            frame_dxf: items_dxf(&[frame_item(ep.w, ep.h, p(0.0, 0.0))]),
+        })
+        .collect::<Vec<_>>();
+    let mut reply = summary(&nested, ep, layouts);
+    reply["skizzen"] = json!(sheets.iter().map(|s| s.sketch.clone()).collect::<Vec<_>>());
+    reply["hinweis"] = json!(t!(
+        "Die Platten liegen als Skizzen unter den Layouts, der Rahmen ist Hilfsgeometrie. Dateien schreiben: Datei › Exportieren › Laser-Platten (Plugin „Laser-Box Export“), dort Format, Name und Ordner wählen.",
+        "The sheets are sketches below the layouts; the frame is construction geometry. To write files: File › Export › Laser sheets (plugin \"Laser-Box Export\"), where you choose the format, name and folder."
+    ));
     Ok(ExportPlan { delete, sheets, reply: crate::i18n::reply_keys(reply) })
+}
+
+/// Optionen des Exporters (Datei › Exportieren › Laser-Platten).
+pub struct FileOptions {
+    pub dxf: bool,
+    pub svg: bool,
+    /// alle Platten nebeneinander in einer Datei
+    pub one_file: bool,
+    /// Plattenrahmen auf eigener Ebene FRAME mitschreiben
+    pub frame: bool,
+}
+
+impl FileOptions {
+    pub fn from_json(v: &Value) -> FileOptions {
+        let fmt = v.get("format").and_then(Value::as_str).unwrap_or("dxf");
+        FileOptions {
+            dxf: fmt != "svg",
+            svg: fmt == "svg" || fmt == "beide",
+            one_file: v.get("aufteilung").and_then(Value::as_str) == Some("eine"),
+            frame: v.get("rahmen").and_then(Value::as_bool).unwrap_or(false),
+        }
+    }
+}
+
+/// Die Dateien des Exports: (relativer Name, Inhalt).
+pub fn export_files(layouts: &[(String, Vec<Item>)], ep: &ExportParams, fo: &FileOptions) -> Result<Vec<(String, Vec<u8>)>, (String, String)> {
+    let nested = nest(layouts, ep)?;
+    let base = safe_file_name(ep.prefix());
+    // Gruppen: (Dateiname ohne Endung, [(Platte, Versatz)])
+    let mut groups: Vec<(String, Vec<(&Sheet, P)>)> = Vec::new();
+    if fo.one_file {
+        groups.push((base.clone(), nested.sheets.iter().enumerate().map(|(i, s)| (s, p(i as f64 * (ep.w + 20.0), 0.0))).collect()));
+    } else {
+        for (i, s) in nested.sheets.iter().enumerate() {
+            groups.push((safe_file_name(&sheet_sketch_name(ep.prefix(), i + 1)), vec![(s, p(0.0, 0.0))]));
+        }
+    }
+    let mut files = Vec::new();
+    for (name, sheets) in &groups {
+        let total_w = sheets.len() as f64 * (ep.w + 20.0) - 20.0;
+        let mut items: Vec<(Item, &str)> = Vec::new();
+        for (s, off) in sheets {
+            for pl in &s.items {
+                let layer = if !ep.roles { "0" } else if pl.outer { "OUTLINE" } else { "CUT" };
+                items.push((pl.item.moved(false, *off), layer));
+            }
+            if fo.frame {
+                items.push((frame_item(ep.w, ep.h, *off), "FRAME"));
+            }
+        }
+        if fo.dxf {
+            files.push((format!("{name}.dxf"), dxf_r12(&items, total_w, ep.h).into_bytes()));
+        }
+        if fo.svg {
+            files.push((format!("{name}.svg"), svg_doc(&items, total_w, ep.h).into_bytes()));
+        }
+    }
+    Ok(files)
+}
+
+/// DXF R12 (AC1009) mit LINE, ARC und CIRCLE in mm: liest praktisch jede Laser-Software.
+pub fn dxf_r12(items: &[(Item, &str)], w: f64, h: f64) -> String {
+    let mut s = String::new();
+    let _ = write!(
+        s,
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n9\n$EXTMIN\n10\n0\n20\n0\n30\n0\n9\n$EXTMAX\n10\n{}\n20\n{}\n30\n0\n0\nENDSEC\n",
+        fmt(w),
+        fmt(h)
+    );
+    let mut layers: Vec<&str> = vec!["0"];
+    for (_, l) in items {
+        if !layers.contains(l) {
+            layers.push(l);
+        }
+    }
+    let _ = write!(s, "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n{}\n", layers.len());
+    for l in &layers {
+        let color = match *l {
+            "OUTLINE" => 1,
+            "CUT" => 5,
+            "FRAME" => 8,
+            _ => 7,
+        };
+        let _ = write!(s, "0\nLAYER\n2\n{l}\n70\n0\n62\n{color}\n6\nCONTINUOUS\n");
+    }
+    s.push_str("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
+    let line = |s: &mut String, a: P, b: P, l: &str| {
+        let _ = write!(s, "0\nLINE\n8\n{l}\n10\n{}\n20\n{}\n30\n0\n11\n{}\n21\n{}\n31\n0\n", fmt(a.x), fmt(a.y), fmt(b.x), fmt(b.y));
+    };
+    for (it, l) in items {
+        match it {
+            Item::Circle { c, r } => {
+                let _ = write!(s, "0\nCIRCLE\n8\n{l}\n10\n{}\n20\n{}\n30\n0\n40\n{}\n", fmt(c.x), fmt(c.y), fmt(*r));
+            }
+            Item::Poly { pts, closed } => {
+                let n = pts.len();
+                let segs = if *closed { n } else { n - 1 };
+                for i in 0..segs {
+                    let (a, b) = (pts[i].0, pts[(i + 1) % n].0);
+                    let bulge = pts[i].1;
+                    if a.dist(b) < 1e-9 {
+                        continue;
+                    }
+                    if bulge.abs() < 1e-12 {
+                        line(&mut s, a, b, l);
+                        continue;
+                    }
+                    let (c, r, a0, th) = bulge_arc(a, b, bulge);
+                    // DXF-Bögen laufen gegen den Uhrzeigersinn von Start- zu Endwinkel
+                    let (from, to) = if th > 0.0 { (a0, a0 + th) } else { (a0 + th, a0) };
+                    let _ = write!(
+                        s,
+                        "0\nARC\n8\n{l}\n10\n{}\n20\n{}\n30\n0\n40\n{}\n50\n{}\n51\n{}\n",
+                        fmt(c.x),
+                        fmt(c.y),
+                        fmt(r),
+                        fmt(from.to_degrees().rem_euclid(360.0)),
+                        fmt(to.to_degrees().rem_euclid(360.0))
+                    );
+                }
+            }
+        }
+    }
+    s.push_str("0\nENDSEC\n0\nEOF\n");
+    s
+}
+
+/// SVG in mm (Breite und Höhe mit Einheit, viewBox 1:1); außen rot, innen blau, Rahmen grau.
+pub fn svg_doc(items: &[(Item, &str)], w: f64, h: f64) -> String {
+    let mut s = String::new();
+    let _ = write!(
+        s,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}mm\" height=\"{}mm\" viewBox=\"0 0 {} {}\" fill=\"none\" stroke-width=\"0.1\">\n",
+        fmt(w),
+        fmt(h),
+        fmt(w),
+        fmt(h)
+    );
+    let y = |v: f64| fmt(h - v);
+    for (it, l) in items {
+        let color = match *l {
+            "CUT" => "#0000ff",
+            "FRAME" => "#808080",
+            _ => "#ff0000",
+        };
+        match it {
+            Item::Circle { c, r } => {
+                let _ = writeln!(s, "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" stroke=\"{color}\"/>", fmt(c.x), y(c.y), fmt(*r));
+            }
+            Item::Poly { pts, closed } => {
+                let n = pts.len();
+                let mut d = format!("M{} {}", fmt(pts[0].0.x), y(pts[0].0.y));
+                let segs = if *closed { n } else { n - 1 };
+                for i in 0..segs {
+                    let (a, b) = (pts[i].0, pts[(i + 1) % n].0);
+                    let bulge = pts[i].1;
+                    if bulge.abs() < 1e-12 {
+                        let _ = write!(d, " L{} {}", fmt(b.x), y(b.y));
+                    } else {
+                        let (_, r, _, th) = bulge_arc(a, b, bulge);
+                        // y wird gespiegelt: gegen den Uhrzeigersinn ist im SVG sweep = 0
+                        let large = if th.abs() > std::f64::consts::PI { 1 } else { 0 };
+                        let sweep = if th > 0.0 { 0 } else { 1 };
+                        let _ = write!(d, " A{} {} 0 {large} {sweep} {} {}", fmt(r), fmt(r), fmt(b.x), y(b.y));
+                    }
+                }
+                if *closed {
+                    d.push_str(" Z");
+                }
+                let _ = writeln!(s, "<path d=\"{d}\" stroke=\"{color}\"/>");
+            }
+        }
+    }
+    s.push_str("</svg>\n");
+    s
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut table = [0u32; 256];
+    for (i, t) in table.iter_mut().enumerate() {
+        let mut c = i as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+        *t = c;
+    }
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in data {
+        crc = table[((crc ^ b as u32) & 0xFF) as usize] ^ (crc >> 8);
+    }
+    crc ^ 0xFFFF_FFFF
+}
+
+/// ZIP ohne Kompression (Methode 0), Namen in UTF-8.
+pub fn zip_store(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    let le16 = |v: &mut Vec<u8>, x: u16| v.extend_from_slice(&x.to_le_bytes());
+    let le32 = |v: &mut Vec<u8>, x: u32| v.extend_from_slice(&x.to_le_bytes());
+    for (name, data) in files {
+        let offset = out.len() as u32;
+        let crc = crc32(data);
+        let (n, len) = (name.as_bytes(), data.len() as u32);
+        // lokaler Kopf
+        le32(&mut out, 0x0403_4b50);
+        le16(&mut out, 20);
+        le16(&mut out, 0x0800);
+        le16(&mut out, 0);
+        le16(&mut out, 0);
+        le16(&mut out, 0x0021);
+        le32(&mut out, crc);
+        le32(&mut out, len);
+        le32(&mut out, len);
+        le16(&mut out, n.len() as u16);
+        le16(&mut out, 0);
+        out.extend_from_slice(n);
+        out.extend_from_slice(data);
+        // Eintrag im Inhaltsverzeichnis
+        le32(&mut central, 0x0201_4b50);
+        le16(&mut central, 20);
+        le16(&mut central, 20);
+        le16(&mut central, 0x0800);
+        le16(&mut central, 0);
+        le16(&mut central, 0);
+        le16(&mut central, 0x0021);
+        le32(&mut central, crc);
+        le32(&mut central, len);
+        le32(&mut central, len);
+        le16(&mut central, n.len() as u16);
+        le16(&mut central, 0);
+        le16(&mut central, 0);
+        le16(&mut central, 0);
+        le16(&mut central, 0);
+        le32(&mut central, 0);
+        le32(&mut central, offset);
+        central.extend_from_slice(n);
+    }
+    let cd_offset = out.len() as u32;
+    let cd_len = central.len() as u32;
+    out.extend_from_slice(&central);
+    le32(&mut out, 0x0605_4b50);
+    le16(&mut out, 0);
+    le16(&mut out, 0);
+    le16(&mut out, files.len() as u16);
+    le16(&mut out, files.len() as u16);
+    le32(&mut out, cd_len);
+    le32(&mut out, cd_offset);
+    le16(&mut out, 0);
+    out
+}
+
+/// Layouts aus dem Entwurf lesen: `run(befehl, json)` führt einen SolidCraft-Befehl aus.
+pub enum ReadError<E> {
+    Host(E),
+    Invalid(String, String),
+}
+
+pub fn read_layouts<E>(mut run: impl FnMut(&str, &str) -> Result<String, E>, wanted: &str) -> Result<(Vec<(String, Vec<Item>)>, Vec<String>), ReadError<E>> {
+    let doc: Value = serde_json::from_str(&run("document.inspect", r#"{"timeline":"summary","bodies":false,"measure":false}"#).map_err(ReadError::Host)?).unwrap_or(Value::Null);
+    let mut names: Vec<String> = Vec::new();
+    for key in ["timeline", "sketches"] {
+        for it in doc.get(key).and_then(Value::as_array).into_iter().flatten() {
+            if let Some(n) = it.get("name").and_then(Value::as_str) {
+                if !names.iter().any(|m| m == n) {
+                    names.push(n.to_string());
+                }
+            }
+        }
+    }
+    let picked = pick_layouts(&names, wanted).map_err(|(f, m)| ReadError::Invalid(f, m))?;
+    let mut layouts = Vec::new();
+    for name in picked {
+        let v: Value = serde_json::from_str(&run("sketch.inspect", &json!({"sketch": name}).to_string()).map_err(ReadError::Host)?).unwrap_or(Value::Null);
+        let (items, skipped) = items_from_inspect(&v);
+        if skipped > 0 {
+            return Err(ReadError::Invalid(
+                "skizzen".into(),
+                t!(format!("{name}: {skipped} Kurven sind weder Linie, Bogen noch Kreis (z. B. Splines); diese kann der Export nicht schreiben"), format!("{name}: {skipped} curves are neither lines, arcs nor circles (e.g. splines); the export cannot write them")),
+            ));
+        }
+        layouts.push((name, items));
+    }
+    Ok((layouts, names))
 }
 
 #[cfg(test)]
@@ -666,5 +1132,49 @@ mod tests {
         let back = parse_dxf(&items_dxf(&items)).unwrap();
         assert_eq!(back.len(), 3);
         assert!(matches!(back[1], Item::Circle { r, .. } if (r - 1.0).abs() < 1e-9));
+    }
+
+    #[test]
+    fn inspect_arc_is_ccw() {
+        // Bogen um (0,0) von (0,-1) nach (0,1) gegen den Uhrzeigersinn: rechts herum, x bis +1
+        let v = serde_json::json!({"curves": [{"type": "arc", "center_at": [0.0, 0.0], "start_at": [0.0, -1.0], "end_at": [0.0, 1.0], "construction": false}]});
+        let (items, skipped) = items_from_inspect(&v);
+        assert_eq!(skipped, 0);
+        let bb = items[0].bbox();
+        assert!((bb.hi.x - 1.0).abs() < 1e-9 && bb.lo.x.abs() < 1e-9, "{bb:?}");
+    }
+
+    #[test]
+    fn writers_and_zip() {
+        let layouts = vec![("A".to_string(), vec![rect(0.0, 0.0, 50.0, 30.0), Item::Circle { c: p(10.0, 10.0), r: 2.0 }, Item::Poly { pts: vec![(p(40.0, 30.0), 1.0), (p(46.0, 30.0), 0.0)], closed: false }])];
+        let ep = ExportParams { w: 100.0, h: 80.0, margin: 5.0, gap: 3.0, rotate: true, roles: true, prefix: "Test Box".into() };
+        let fo = FileOptions { dxf: true, svg: true, one_file: false, frame: true };
+        let files = export_files(&layouts, &ep, &fo).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.0.as_str()).collect();
+        assert_eq!(names, vec![format!("Test-Box-{}-1.dxf", t!("Platte", "sheet")).as_str(), format!("Test-Box-{}-1.svg", t!("Platte", "sheet")).as_str()]);
+        let dxf = String::from_utf8(files[0].1.clone()).unwrap();
+        assert!(dxf.contains("AC1009") && dxf.contains("\nOUTLINE\n") && dxf.contains("\nCUT\n") && dxf.contains("\nFRAME\n"));
+        // DXF zurücklesen: Halbkreis-Bogen bleibt ein Halbkreis
+        let back = parse_dxf(&dxf).unwrap();
+        assert!(back.iter().any(|i| matches!(i, Item::Circle { .. })));
+        let zip = zip_store(&files);
+        assert_eq!(&zip[0..4], &[0x50, 0x4b, 0x03, 0x04]);
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
+
+    #[test]
+    fn chains_edges_into_loops() {
+        // Quadrat aus vier Einzelkanten, eine davon rückwärts, eine als Bogen
+        let e = |a: P, b: P, bl: f64| Item::Poly { pts: vec![(a, bl), (b, 0.0)], closed: false };
+        let items = vec![e(p(0.0, 0.0), p(10.0, 0.0), 0.0), e(p(10.0, 10.0), p(10.0, 0.0), 0.0), e(p(10.0, 10.0), p(0.0, 10.0), 0.4), e(p(0.0, 10.0), p(0.0, 0.0), 0.0), Item::Circle { c: p(5.0, 5.0), r: 1.0 }];
+        let bb_before = items.iter().fold(BBox::empty(), |mut b, i| { b.union(&i.bbox()); b });
+        let out = chain(items);
+        assert_eq!(out.len(), 2);
+        let poly = out.iter().find(|i| matches!(i, Item::Poly { .. })).unwrap();
+        assert!(matches!(poly, Item::Poly { closed: true, pts } if pts.len() == 4));
+        let bb = poly.bbox();
+        assert!((bb.hi.y - bb_before.hi.y).abs() < 1e-9, "{bb:?} {bb_before:?}");
+        // Loch und Kontur bilden ein Teil
+        assert_eq!(cluster(out, 0).len(), 1);
     }
 }

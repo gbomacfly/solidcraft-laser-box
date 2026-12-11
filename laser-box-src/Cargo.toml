@@ -1,6 +1,6 @@
 [package]
 name = "laser_box"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 publish = false
 
@@ -13,6 +13,7 @@ wit-bindgen = "0.63"
 [features]
 # Englische Texte (Paket laser-box-en); ohne: Deutsch (Paket laser-box)
 en = []
+exporter = []
 
 [lib]
 crate-type = ["cdylib", "rlib"]

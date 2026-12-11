@@ -34,7 +34,7 @@ pub fn reply_keys(v: serde_json::Value) -> serde_json::Value {
         ("befehle", "commands"), ("schlitze", "slots"), ("schlitz", "slot"), ("punkte", "holes"),
         ("gezeichnete_breite_mm", "drawn_width_mm"), ("anleitung", "instructions"), ("formular", "form"),
         ("platten", "sheets"), ("platte", "sheet"), ("plattengroesse_mm", "sheet_size_mm"), ("ebenen", "layers"),
-        ("dateien", "files"), ("datei", "file"), ("belegung_prozent", "fill_percent"), ("ordner", "folder"),
+        ("dateien", "files"), ("datei", "file"), ("belegung_prozent", "fill_percent"), ("ordner", "folder"), ("skizzen", "sketches"),
     ];
     match v {
         Value::Object(m) => Value::Object(

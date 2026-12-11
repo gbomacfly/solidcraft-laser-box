@@ -1,0 +1,1 @@
+{"entry": "platten", "design": "zwei-layouts.sc", "params": {"skizzen": "Kerftest Laser-Layout", "plattenbreite": 200, "plattenhoehe": 100}, "expect": {"reply": {"result": {"platten": 1, "anzahl_teile": 2}}}}

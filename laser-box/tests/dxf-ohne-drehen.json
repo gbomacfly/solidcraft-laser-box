@@ -1,1 +1,0 @@
-{"entry": "dxf", "design": "zwei-layouts.sc", "params": {"plattenbreite": 120, "plattenhoehe": 300, "drehen": false}, "expect": {"error": "invalid_input", "message": "Drehen ist aus"}}
