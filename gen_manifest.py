@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"
@@ -55,6 +55,11 @@ def sheet_props(with_name):
     return props
 
 
+def thinned(props):
+    first_sections(props)
+    return props
+
+
 def build_exporter():
     S_OUT = T("Ausgabe", "Output")
     props = {
@@ -77,6 +82,31 @@ def build_exporter():
                                     "On its own layer FRAME (grey), for alignment; do not cut it")},
     }
     props.update(sheet_props(with_name=False))
+
+    def single(fmt, label):
+        # eine Datei mit allen Platten nebeneinander; Name und Ort im Speichern-Dialog
+        own = {k: dict(v) for k, v in props.items() if k in ("ebenen", "rahmen")}
+        own.update(sheet_props(with_name=False))
+        return {
+            "name": fmt,
+            "kind": "exporter",
+            "extensions": [fmt],
+            "label": T("Laser-Platten", "Laser sheets"),
+            "output": "file",
+            "input_schema": {
+                "type": "object", "title": T(f"Laser-Platten als {label}", f"Laser sheets as {label}"),
+                "description": T(
+                    f"Verteilt die Teile aller Laser-Layouts platzsparend auf Platten der angegebenen Größe und schreibt alle Platten "
+                    f"nebeneinander in eine {label}-Datei in mm. Danach wählst du Dateiname und Ordner. Die Konturen sind schon kerf-kompensiert.",
+                    f"Lays the parts of all laser layouts out on as few sheets of the given size as possible and writes all sheets "
+                    f"side by side into one {label} file, in mm. Then you choose the file name and folder. The contours are already kerf-compensated."),
+                "x-solidcraft-icon": "icons/laser-box.svg",
+                "x-solidcraft-field-order": "declared",
+                "x-solidcraft-sections": "collapsible",
+                "properties": thinned(own),
+            },
+        }
+
     pid = "laser-box-export" if LANG == "de" else "laser-box-export-en"
     return pid, {
         "id": pid,
@@ -91,23 +121,23 @@ def build_exporter():
         "runtime": {
             "module": "laser-box-export.wasm",
             "commands": ["document.inspect", "sketch.inspect"],
-            "entries": [{
+            "entries": [single("dxf", "DXF"), single("svg", "SVG"), {
                 "name": "platten",
                 "kind": "exporter",
-                "extensions": ["dxf", "svg"],
-                "label": T("Laser-Platten", "Laser sheets"),
+                "extensions": ["zip"],
+                "label": T("Laser-Platten, mehrere Dateien", "Laser sheets, several files"),
                 "output": "files",
                 "input_schema": {
                     "type": "object", "title": T("Laser-Platten exportieren", "Export laser sheets"),
                     "description": T(
                         "Verteilt die Teile aller Laser-Layouts platzsparend auf Platten der angegebenen Größe und schreibt sie in mm. "
-                        "Danach wählst du den Ordner (oder eine ZIP-Datei). Die Konturen sind schon kerf-kompensiert: in der Laser-Software keinen Ausgleich mehr einstellen.",
+                        "Danach wählst du einen leeren Ordner oder eine ZIP-Datei. Die Konturen sind schon kerf-kompensiert: in der Laser-Software keinen Ausgleich mehr einstellen.",
                         "Lays the parts of all laser layouts out on as few sheets of the given size as possible and writes them in mm. "
-                        "Then you choose the folder (or a ZIP file). The contours are already kerf-compensated: set no compensation in the laser software."),
+                        "Then you choose an empty folder or a ZIP file. The contours are already kerf-compensated: set no compensation in the laser software."),
                     "x-solidcraft-icon": "icons/laser-box.svg",
                     "x-solidcraft-field-order": "declared",
                     "x-solidcraft-sections": "collapsible",
-                    "properties": props,
+                    "properties": thinned(props),
                 },
             }],
             "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 64},
@@ -240,7 +270,8 @@ def build():
             return t in cond["in"]
         raise ValueError(cond)
 
-    defs = {k: {kk: vv for kk, vv in p.items() if kk not in ("x-solidcraft-visible-when", "x-solidcraft-defaults")}
+    sections = {k: p.get("x-solidcraft-section") for k, p in props.items()}
+    defs = {k: {kk: vv for kk, vv in p.items() if kk not in ("x-solidcraft-visible-when", "x-solidcraft-defaults", "x-solidcraft-section")}
             for k, p in props.items() if k != "typ"}
 
     def type_entry(t, title):
@@ -253,7 +284,10 @@ def build():
                 if matches(rule["when"], t):
                     f["default"] = rule["value"]
                     break
+            if sections.get(key):
+                f["x-solidcraft-section"] = sections[key]
             fields[key] = f
+        first_sections(fields)
         return {
             "name": t,
             "effect": "edit",
@@ -297,7 +331,7 @@ def build():
             "x-solidcraft-field-order": "declared",
             "x-solidcraft-sections": "collapsible",
             "x-solidcraft-submit-label": T("Anlegen", "Lay out"),
-            "properties": sheet_props(with_name=True),
+            "properties": thinned(sheet_props(with_name=True)),
         },
         "slots": [{"kind": "ribbon", "name": "Model", "label": T("Laser-Platten", "Laser sheets")}],
     }
@@ -326,6 +360,29 @@ def build():
             "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 256},
         },
     }
+
+
+def first_sections(props, defs=None):
+    """SolidCraft zeichnet die Überschrift über jedem Feld, das x-solidcraft-section trägt.
+    Deshalb bleibt sie nur am ersten Feld eines Abschnitts (in der deklarierten Reihenfolge)."""
+    last = None
+    for key, p in props.items():
+        sec = p.get("x-solidcraft-section")
+        if sec is None and "$ref" in p and defs is not None:
+            sec = defs[p["$ref"].split("/")[-1]].get("x-solidcraft-section")
+        if sec is None:
+            # ein Feld ohne Abschnitt (z. B. Name oben) beendet nichts
+            continue
+        if sec == last:
+            p.pop("x-solidcraft-section", None)
+            if "$ref" in p:
+                p["x-solidcraft-section"] = None  # Platzhalter, unten entfernt
+        else:
+            p["x-solidcraft-section"] = sec
+        last = sec
+    for p in props.values():
+        if p.get("x-solidcraft-section", "") is None:
+            del p["x-solidcraft-section"]
 
 
 def write(lang):

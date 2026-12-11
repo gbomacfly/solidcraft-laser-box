@@ -129,21 +129,26 @@ vorhandenen; ist der Name schon vergeben, wird nummeriert (Box, Box 2, …).
 Die Teile aller Laser-Layouts im Entwurf werden platzsparend auf Platten deiner Materialgröße
 verteilt. Das geht an zwei Stellen mit denselben Einstellungen:
 
-**Datei › Exportieren › Laser-Platten** (Paket `laser-box-export`) schreibt die Dateien. Der
-Dialog fragt zuerst:
+**Datei › Exportieren** (Paket `laser-box-export`) schreibt die Dateien, mit drei Einträgen:
 
-- **Dateiformat**: DXF (R12 mit Linien, Bögen und Kreisen; liest praktisch jede Laser-Software),
-  SVG in mm, oder beides.
-- **Dateiname**: `Laser` ergibt `Laser-Platte-1.dxf`, `Laser-Platte-2.dxf` …
-- **Dateien**: eine je Platte, oder alle Platten nebeneinander in einer Datei (`Laser.dxf`).
+- **Laser-Platten (.dxf)** und **Laser-Platten (.svg)**: alle Platten nebeneinander in einer
+  Datei. Nach den Optionen kommt der normale Speichern-Dialog, Name und Ordner sind frei.
+- **Laser-Platten, mehrere Dateien (.zip)**: eine Datei je Platte, wahlweise DXF, SVG oder beides,
+  mit wählbarem Dateinamen (`Laser` ergibt `Laser-Platte-1.dxf` …). Danach wählst du einen
+  **Ordner** oder mit **.zip…** eine ZIP-Datei. SolidCraft schreibt mehrere Dateien nur in Ordner
+  ohne Verknüpfungen oder Sonderdateien; „Downloads“ hat oft welche, dann einen neuen Unterordner
+  oder die ZIP-Datei nehmen.
+
+Gemeinsame Optionen:
+
 - **Ebenen / Farben**: alles auf einer Ebene (rot), oder Außenkonturen `OUTLINE` (rot) und
   Innenkonturen `CUT` (blau), um innen zuerst zu schneiden.
 - **Plattenrahmen mitschreiben**: auf eigener Ebene `FRAME` (grau), zum Ausrichten.
 - **Plattenbreite × Plattenhöhe**, **Randabstand**, **Abstand der Teile**, **Teile um 90° drehen
   erlaubt** (aus bei Holz mit Maserrichtung) und welche **Laser-Layouts** (leer = alle).
 
-Danach wählst du den **Ordner** (oder mit **.zip…** eine ZIP-Datei samt Namen). Die Dateien sind
-in mm und schon kerf-kompensiert: in der Laser-Software keinen Ausgleich mehr einstellen.
+DXF ist R12 mit Linien, Bögen und Kreisen (liest praktisch jede Laser-Software), SVG in mm. Die
+Konturen sind schon kerf-kompensiert: in der Laser-Software keinen Ausgleich mehr einstellen.
 
 **Laser-Platten** im Model-Tab (Paket `laser-box`) legt dieselbe Aufteilung als Skizzen
 `Laser Platte 1, 2, …` unter den Layouts an, mit dem Plattenrahmen als Hilfslinie: zum

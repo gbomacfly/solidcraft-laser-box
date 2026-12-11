@@ -1,5 +1,11 @@
 # Changelog / Änderungen
 
+## 0.6.1
+- File › Export now also offers **Laser sheets (.dxf)** and **(.svg)**: all sheets in one file, saved through the normal save dialog with any name and folder. Several files go to an empty folder or a ZIP file, since SolidCraft refuses folders with links or special files (such as Downloads).
+- Forms show each section heading once instead of above every field.
+- Datei › Exportieren bietet jetzt auch **Laser-Platten (.dxf)** und **(.svg)**: alle Platten in einer Datei, über den normalen Speichern-Dialog mit freiem Namen und Ordner. Mehrere Dateien gehen in einen leeren Ordner oder eine ZIP-Datei, da SolidCraft Ordner mit Verknüpfungen oder Sonderdateien (etwa Downloads) ablehnt.
+- Formulare zeigen jede Abschnittsüberschrift nur noch einmal statt über jedem Feld.
+
 ## 0.6.0
 - Export dialog: the new package **laser-box-export** (and `-en`) adds **File › Export › Laser sheets**. Its dialog sets the file format (DXF R12, SVG in mm, or both), the file name, one file per sheet or all sheets in one file, layers/colours and an optional sheet frame, then asks for the folder or a ZIP file. It needs no permissions.
 - The ribbon button is now **Laser sheets**: it lays the sheets out as sketches in the design and writes no files, so it no longer needs an export folder.

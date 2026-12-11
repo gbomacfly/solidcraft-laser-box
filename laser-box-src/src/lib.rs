@@ -157,16 +157,24 @@ mod exporter {
     struct Exporter;
 
     impl Guest for Exporter {
-        fn export_file(_slot: String, options: String) -> Result<Vec<u8>, PluginError> {
+        fn export_file(slot: String, options: String) -> Result<Vec<u8>, PluginError> {
             let v: Value = serde_json::from_str(&options).map_err(|e| invalid("options", e))?;
             let ep = crate::nest::ExportParams::from_json(&v);
-            let fo = crate::nest::FileOptions::from_json(&v);
+            let mut fo = crate::nest::FileOptions::from_json(&v);
+            // „dxf“ / „svg“: eine Datei mit allen Platten; Name und Ort wählt der Speichern-Dialog
+            let single = slot == "dxf" || slot == "svg";
+            if single {
+                fo = crate::nest::FileOptions { dxf: slot == "dxf", svg: slot == "svg", one_file: true, frame: fo.frame };
+            }
             let wanted = v.get("skizzen").and_then(Value::as_str).unwrap_or("");
             let (layouts, _) = crate::nest::read_layouts(|c, a| commands::run(c, a), wanted).map_err(|e| match e {
                 crate::nest::ReadError::Host(e) => e,
                 crate::nest::ReadError::Invalid(f, m) => invalid(&f, m),
             })?;
-            let files = crate::nest::export_files(&layouts, &ep, &fo).map_err(|(f, m)| invalid(&f, m))?;
+            let mut files = crate::nest::export_files(&layouts, &ep, &fo).map_err(|(f, m)| invalid(&f, m))?;
+            if single {
+                return Ok(files.pop().map(|f| f.1).unwrap_or_default());
+            }
             Ok(crate::nest::zip_store(&files))
         }
     }

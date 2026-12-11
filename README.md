@@ -126,21 +126,25 @@ if the name is taken, it gets a number (Box, Box 2, …).
 The parts of all laser layouts in the design are laid out on as few sheets of your material size as
 possible. Two places do this, with the same settings:
 
-**File › Export › Laser sheets** (package `laser-box-export-en`) writes the files. Its dialog asks
-first:
+**File › Export** (package `laser-box-export-en`) writes the files, with three entries:
 
-- **File format**: DXF (R12 with lines, arcs and circles; practically every laser program reads it),
-  SVG in mm, or both.
-- **File name**: `Laser` gives `Laser-sheet-1.dxf`, `Laser-sheet-2.dxf` …
-- **Files**: one per sheet, or all sheets side by side in one file (`Laser.dxf`).
+- **Laser sheets (.dxf)** and **Laser sheets (.svg)**: all sheets side by side in one file. After
+  the options comes the normal save dialog, with any name and folder.
+- **Laser sheets, several files (.zip)**: one file per sheet, as DXF, SVG or both, with a file name
+  of your choice (`Laser` gives `Laser-sheet-1.dxf` …). Then you choose a **folder**, or with
+  **.zip…** a ZIP file. SolidCraft writes several files only into folders without links or special
+  files; "Downloads" often has some, so use a new subfolder or the ZIP file.
+
+Shared options:
+
 - **Layers / colours**: everything on one layer (red), or outer contours `OUTLINE` (red) and inner
   contours `CUT` (blue), to cut the inside first.
 - **Include the sheet frame**: on its own layer `FRAME` (grey), for alignment.
 - **Sheet width × sheet height**, **edge margin**, **gap between parts**, **allow turning parts by
   90°** (off for wood with a grain direction) and which **laser layouts** (empty = all).
 
-Then you choose the **folder** (or, with **.zip…**, a ZIP file and its name). The files are in mm
-and already kerf-compensated: set no compensation in the laser software.
+DXF is R12 with lines, arcs and circles (practically every laser program reads it), SVG is in mm.
+The contours are already kerf-compensated: set no compensation in the laser software.
 
 **Laser sheets** in the Model tab (package `laser-box-en`) adds the same layout as sketches
 `Laser sheet 1, 2, …` below the layouts, with the sheet frame as construction geometry: to look at
