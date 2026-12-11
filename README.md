@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md) · **English**
 
-![The four box types](docs/vorschau.png)
+![The four box types](docs/preview.png)
 
 Finger-jointed boxes for the laser cutter, modelled on [boxes.py](https://boxes.hackerspace-bamberg.de),
 right inside [SolidCraft](https://solidcraft.io): as a true-to-size 3D model (every panel its own body,
