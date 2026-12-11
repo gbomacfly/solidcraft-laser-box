@@ -78,7 +78,10 @@ mod component {
         if let Some(r) = stored.pointer("/document/rechter_rand_mm").and_then(Value::as_f64) {
             right_edge = Some(right_edge.map_or(r, |e: f64| e.max(r)));
         }
-        Ok(crate::plan::Ctx { names, right_edge })
+        let preview: Value = serde_json::from_str(&commands::run("plugin.preview", "{}")?).unwrap_or(Value::Null);
+        let preview = preview.get("preview").and_then(Value::as_bool).unwrap_or(false);
+        // Lesebefehle vorher/nachher abziehen: inspect, measure, storage.get, preview, storage.patch
+        Ok(crate::plan::Ctx { names, right_edge, preview, max_commands: 245 })
     }
 
     fn invalid(field: &str, reason: impl ToString) -> PluginError {

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.2.2
+- Live-Vorschau im Dialog funktioniert: Die Vorschau läuft in SolidCraft ohne Befehlsgruppen, daher zeichnet das Plugin dort die Konturen direkt (`sketch.line`, `sketch.circle.center`) statt per SVG-Import. Bei sehr vielen Teilen lässt die Vorschau Löcher und das Layout weg; „Erzeugen“ baut immer alles exakt.
+
 ## 0.2.1
 - `updates.github` gesetzt: SolidCraft bietet neue Releases dieses Repos als Update an.
 

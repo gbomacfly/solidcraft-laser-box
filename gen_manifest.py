@@ -1,6 +1,6 @@
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 def mm(title, default, minimum=None, maximum=None, section=None, desc=None, when=None):
     d = {"type": "number", "title": title, "default": default, "minimum": minimum, "maximum": maximum,
@@ -75,7 +75,8 @@ manifest = {
     "runtime": {
         "module": "laser-box.wasm",
         "data_format": 1,
-        "commands": ["document.inspect", "inspect.measure", "storage.get", "storage.patch",
+        "commands": ["document.inspect", "inspect.measure", "storage.get", "storage.patch", "plugin.preview",
+                     "sketch.line", "sketch.circle.center",
                      "sketch.create", "sketch.insert_svg", "sketch.finish", "solid.extrude"],
         "entries": [{
             "name": "box",

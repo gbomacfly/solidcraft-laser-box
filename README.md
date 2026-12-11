@@ -78,7 +78,9 @@ Die Konturen sind rot (Schneiden) und 1:1 in mm.
 
 Das Plugin braucht die Befehlsgruppe **file**, weil `sketch.insert_svg` dort einsortiert ist. Es
 nutzt sie nur, um die erzeugten Konturen als SVG-Text in Skizzen einzufügen; es liest oder
-schreibt keine Dateien. Im Entwurf merkt es sich (Plugin-Daten) nur den rechten Rand seiner
+schreibt keine Dateien. Die Live-Vorschau im Dialog bekommt diese Gruppe von SolidCraft nicht;
+dort zeichnet das Plugin die Konturen direkt als Linienzüge (Bögen angenähert, bei sehr vielen Teilen
+ohne Löcher und Layout). **Erzeugen** baut immer exakt. Im Entwurf merkt es sich (Plugin-Daten) nur den rechten Rand seiner
 Layouts, damit die nächste Box daneben landet.
 
 ## Bauen

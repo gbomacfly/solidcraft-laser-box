@@ -105,6 +105,49 @@ fn r2(v: f64) -> f64 {
 pub struct Ctx {
     pub names: Vec<String>,
     pub right_edge: Option<f64>,
+    /// Lauf der Live-Vorschau (ohne Befehlsgruppen)
+    pub preview: bool,
+    /// so viele Befehle darf die Vorschau höchstens absetzen
+    pub max_commands: usize,
+}
+
+#[derive(Clone, Copy)]
+enum Draw {
+    /// SVG-Text einfügen (exakte Bögen, ein Befehl je Skizze; braucht die Gruppe `file`)
+    Svg,
+    /// Konturen als geschlossene Linienzüge, Bögen angenähert (für die Vorschau)
+    Lines { detail: bool },
+}
+
+fn r4(v: f64) -> f64 {
+    let r = (v * 10000.0).round() / 10000.0;
+    if r == 0.0 { 0.0 } else { r }
+}
+
+fn draw(commands: &mut Vec<(String, Value)>, shapes: &[Shape], mode: Draw) {
+    match mode {
+        Draw::Svg => {
+            let (doc, at) = svg_document_at(shapes);
+            commands.push(("sketch.insert_svg".into(), json!({"text": doc, "at": at})));
+        }
+        Draw::Lines { detail } => {
+            let poly = |c: &crate::geom::Contour| -> Value {
+                let pts: Vec<[f64; 2]> = c.cleaned().polyline(6).into_iter().map(|q| [r4(q.x), r4(q.y)]).collect();
+                json!({"points": pts, "closed": true, "infer": false})
+            };
+            for s in shapes {
+                commands.push(("sketch.line".into(), poly(&s.outer)));
+                if detail {
+                    for h in &s.holes {
+                        commands.push(("sketch.line".into(), poly(h)));
+                    }
+                    for &(c, r) in &s.circles {
+                        commands.push(("sketch.circle.center".into(), json!({"center": [r4(c.x), r4(c.y)], "radius": r4(r)})));
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn unique_name(base: &str, taken: &[String]) -> String {
@@ -165,54 +208,72 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
         }
     }
 
-    let mut commands: Vec<(String, Value)> = Vec::new();
     let mut parts = Vec::new();
-    for (pn, (pname, s)) in built.panels.iter().zip(&shapes) {
+    for (pname, s) in &shapes {
         let (a, b) = s.bbox();
         parts.push(json!({"teil": pname, "mass_mm": [r2(b.x - a.x), r2(b.y - a.y)]}));
-        if !want_3d {
-            continue;
-        }
-        let full = format!("{name} {pname}");
-        let pl = pn.place;
-        let n: V3 = pl.u.cross(pl.v);
-        let dir = if n.dot(pl.w) > 0.0 { "positive" } else { "negative" };
-        commands.push((
-            "sketch.create".into(),
-            json!({"plane": {"origin": pl.o.add(shift).arr(), "x_dir": pl.u.arr(), "y_dir": pl.v.arr()}, "name": full}),
-        ));
-        let (doc, at) = svg_document_at(std::slice::from_ref(s));
-        commands.push(("sketch.insert_svg".into(), json!({"text": doc, "at": at})));
-        commands.push(("sketch.finish".into(), json!({})));
-        commands.push((
-            "solid.extrude".into(),
-            json!({"distance": t, "direction": dir, "operation": "new_body", "body_name": full, "name": full}),
-        ));
     }
 
+    // Laser-Layout vorbereiten
     let mut right = if want_3d { off_x + (hi.x - lo.x) } else { off_x };
-    let mut layout_svg = None;
-    let mut layout_size = None;
+    let mut layout: Option<(Vec<Shape>, P)> = None;
     if want_flat {
         let kerfed: Vec<(String, Shape)> = match &built.layout {
             Some(own) => own.clone(),
             None => shapes.iter().map(|(n, s)| (n.clone(), s.with_kerf(kerf / 2.0))).collect(),
         };
         let (packed, size) = pack(&kerfed, sheet_w, gap.max(kerf * 2.0));
-        let only: Vec<Shape> = packed.iter().map(|(_, s)| s.clone()).collect();
-        let (svg, at) = svg_document_at(&only);
-        // Layout vor die Box legen (in −y), oben links an x = 0
-        let origin = if want_3d { [off_x, -20.0, 0.0] } else { [off_x, 0.0, 0.0] };
-        commands.push((
-            "sketch.create".into(),
-            json!({"plane": {"origin": origin, "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0]}, "name": format!("{name} Laser-Layout")}),
-        ));
-        commands.push(("sketch.insert_svg".into(), json!({"text": svg, "at": at})));
-        commands.push(("sketch.finish".into(), json!({})));
-        layout_size = Some([r2(size.x), r2(size.y)]);
         right = right.max(off_x + size.x);
-        layout_svg = Some(svg);
+        layout = Some((packed.into_iter().map(|(_, s)| s).collect(), size));
     }
+    let layout_svg = layout.as_ref().map(|(sh, _)| svg_document_at(sh).0);
+
+    // Befehle erzeugen. Die Live-Vorschau des Dialogs läuft ohne Befehlsgruppen und darf daher
+    // kein sketch.insert_svg nutzen: dort werden die Konturen direkt mit sketch.line gezeichnet,
+    // bei Platzmangel ohne Löcher und ohne Layout.
+    let emit = |mode: Draw, with_flat: bool| -> Vec<(String, Value)> {
+        let mut commands: Vec<(String, Value)> = Vec::new();
+        if want_3d {
+            for (pn, (pname, s)) in built.panels.iter().zip(&shapes) {
+                let full = format!("{name} {pname}");
+                let pl = pn.place;
+                let n: V3 = pl.u.cross(pl.v);
+                let dir = if n.dot(pl.w) > 0.0 { "positive" } else { "negative" };
+                commands.push((
+                    "sketch.create".into(),
+                    json!({"plane": {"origin": pl.o.add(shift).arr(), "x_dir": pl.u.arr(), "y_dir": pl.v.arr()}, "name": full}),
+                ));
+                draw(&mut commands, std::slice::from_ref(s), mode);
+                commands.push(("sketch.finish".into(), json!({})));
+                commands.push((
+                    "solid.extrude".into(),
+                    json!({"distance": t, "direction": dir, "operation": "new_body", "body_name": full, "name": full}),
+                ));
+            }
+        }
+        if let (Some((sh, _)), true) = (&layout, with_flat) {
+            // Layout vor die Box legen (in −y), oben links an x = 0
+            let origin = if want_3d { [off_x, -20.0, 0.0] } else { [off_x, 0.0, 0.0] };
+            commands.push((
+                "sketch.create".into(),
+                json!({"plane": {"origin": origin, "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0]}, "name": format!("{name} Laser-Layout")}),
+            ));
+            draw(&mut commands, sh, mode);
+            commands.push(("sketch.finish".into(), json!({})));
+        }
+        commands
+    };
+    let commands = if ctx.preview {
+        let budget = ctx.max_commands;
+        [(Draw::Lines { detail: true }, true), (Draw::Lines { detail: false }, true), (Draw::Lines { detail: false }, false)]
+            .into_iter()
+            .map(|(m, f)| emit(m, f))
+            .find(|c| c.len() <= budget)
+            .unwrap_or_else(|| emit(Draw::Lines { detail: false }, false))
+    } else {
+        emit(Draw::Svg, true)
+    };
+    let layout_size = layout.as_ref().map(|(_, size)| [r2(size.x), r2(size.y)]);
 
     let mut reply = built.info;
     reply["aussenmass_mm"] = json!([r2(hi.x - lo.x), r2(hi.y - lo.y), r2(hi.z - lo.z)]);
