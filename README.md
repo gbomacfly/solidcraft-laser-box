@@ -45,18 +45,55 @@ eingeschlitzt.
 
 ![Kerftest-Layout](docs/kerftest-layout.png)
 
-Erst den Kerftest schneiden, dann den gefundenen Wert bei den Boxen als **Schnittbreite (Kerf)**
-eintragen.
+Der Laser verdampft beim Schneiden eine schmale Fuge, die Schnittbreite (Kerf). Ohne Ausgleich
+werden Zinken dadurch zu schmal und Schlitze zu breit, die Box wackelt. Der Kerftest ermittelt
+den Wert, den du danach bei den Boxen unter **Schnittbreite (Kerf)** einträgst.
 
-- **Prüfkamm:** Jeder Schlitz ist für einen anderen Kerf-Wert vorkompensiert (gezeichnet mit
-  Materialstärke − Kerf), Standard 0,00 bis 0,30 mm in 0,05er-Schritten. Die Nummer des Schlitzes
-  steht als Anzahl kleiner Löcher darunter. Eine Kante des Materials in die Schlitze stecken: der
-  Schlitz, der stramm, aber ohne Gewalt hält, ist dein Kerf. Die Zuordnung Nummer → Kerf steht
-  auch in der Rückmeldung des Plugins.
-- **Messstreifen:** 50 × 15 mm, in 10 Stäbe zu 5 mm geteilt. Stäbe dicht zusammenschieben, die
-  Gesamtlänge L messen: Kerf = (50 − L) / 10.
+**Was entsteht:** ein Prüfkamm mit mehreren Schlitzen oben und ein Messstreifen aus 10 Stäben.
 
-Der Kerftest wird nicht zusätzlich kompensiert; das Kerf-Feld ist dafür ausgeblendet.
+**Die Löcher unter den Schlitzen** sind nur die Nummer des Schlitzes, zum Abzählen. Sie haben
+sonst keine Funktion:
+
+| Löcher unter dem Schlitz | Schlitz | gezeichnet für Kerf (Standard) | gezeichnete Breite bei 3 mm Material |
+|---|---|---|---|
+| 1 | 1 (ganz links) | 0,00 mm | 3,00 mm |
+| 2 | 2 | 0,05 mm | 2,95 mm |
+| 3 | 3 | 0,10 mm | 2,90 mm |
+| 4 | 4 | 0,15 mm | 2,85 mm |
+| 5 | 5 | 0,20 mm | 2,80 mm |
+| 6 | 6 | 0,25 mm | 2,75 mm |
+| 7 | 7 (ganz rechts) | 0,30 mm | 2,70 mm |
+
+Allgemein: **n Löcher = Kerf von + (n − 1) × Schritt.** Jeder Schlitz ist um seinen Kerf-Wert
+schmaler gezeichnet als das Material dick ist. Schneidet der Laser genau diese Fugenbreite weg,
+ist der Schlitz danach exakt so breit wie das Material.
+
+**Schritt für Schritt:**
+
+1. Das Material mit dem Messschieber messen und genau diese Stärke im Dialog eintragen.
+2. Das Laser-Layout exportieren und mit deinen normalen Schneide-Einstellungen schneiden. Einen
+   Kerf-Ausgleich in der Laser-Software dabei ausschalten, sonst wird doppelt ausgeglichen.
+3. Ein Reststück desselben Materials mit sauber geschnittener Kante nacheinander in die Schlitze
+   stecken, von links (1 Loch, am lockersten) nach rechts (am strammsten).
+4. Bewerten:
+   - **zu locker:** das Stück fällt heraus oder wackelt;
+   - **passend:** es lässt sich mit leichtem Daumendruck einschieben, sitzt fest und wackelt nicht;
+   - **zu stramm:** geht nur mit Gewalt oder gar nicht hinein.
+5. Löcher unter dem passenden Schlitz zählen und den Kerf-Wert aus der Tabelle nehmen. Liegt die
+   beste Passung zwischen zwei Schlitzen, den Mittelwert der beiden nehmen.
+6. **Gegenprobe mit dem Messstreifen:** die 10 Stäbe (je 5 mm gezeichnet) herauslösen, flach und
+   ohne Lücke mit den Schnittkanten dicht aneinanderlegen und die Gesamtlänge L messen.
+   Kerf = (50 − L) / 10. Beispiel: L = 48,2 mm ergibt 0,18 mm.
+7. Der Messstreifen zeigt die reine Fugenbreite, der Kamm die Passung im echten Material. Weichen
+   beide ab, für Boxen den Wert vom Kamm nehmen: Er berücksichtigt auch Materialtoleranz und
+   verkohlte Kanten.
+8. Den Wert bei den Boxen unter **Schnittbreite (Kerf)** eintragen. Er gilt für dieses Material,
+   diese Stärke und diese Laser-Einstellungen; bei anderem Holz oder anderer Leistung neu testen.
+
+Passt keiner der Schlitze (alle zu locker oder alle zu stramm), den Bereich mit **Kerf von**,
+**Kerf bis** und **Schritt** verschieben und neu schneiden. Für eine feinere Abstufung den
+Schritt verkleinern, zum Beispiel 0,02 mm. Die Rückmeldung des Plugins nennt dieselbe Anleitung
+mit den Werten des erzeugten Kamms.
 
 ## Felder
 

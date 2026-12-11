@@ -285,6 +285,40 @@ fn r2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// Schritt-für-Schritt-Anleitung zum Kerftest, mit den Werten dieses Kamms.
+fn anleitung(t: f64, ks: &[f64], strip: bool) -> Vec<String> {
+    let n = ks.len();
+    let fmt = |v: f64| format!("{v:.2}").replace('.', ",");
+    let tabelle: Vec<String> = ks
+        .iter()
+        .enumerate()
+        .map(|(i, k)| format!("{} {} = Kerf {} mm", i + 1, if i == 0 { "Loch" } else { "Löcher" }, fmt(*k)))
+        .collect();
+    let mut a = vec![
+        format!("1. Material vorher mit dem Messschieber messen und genau diese Stärke ({} mm) eintragen; der Test misst die Passung in genau diesem Material.", fmt(t)),
+        "2. Das Laser-Layout als SVG/DXF exportieren und mit deinen normalen Schneide-Einstellungen schneiden. Einen Kerf-Ausgleich in der Laser-Software dabei AUSschalten, sonst wird doppelt ausgeglichen.".to_string(),
+        format!(
+            "3. Der Prüfkamm hat oben {n} Schlitze. Jeder ist für einen anderen Kerf-Wert gezeichnet: Schlitz 1 (links) in voller Materialstärke, jeder weitere etwas schmaler. Nach dem Schneiden sind sie dadurch unterschiedlich stramm."
+        ),
+        format!(
+            "4. Die kleinen Löcher unter jedem Schlitz sind nur eine Nummerierung zum Abzählen, sie haben keine Funktion: {}.",
+            tabelle.join(", ")
+        ),
+        format!("5. Ein Reststück desselben Materials mit sauber geschnittener Kante nacheinander in die Schlitze stecken, von links (1 Loch, am lockersten) nach rechts ({n} Löcher, am strammsten)."),
+        "6. Bewerten: zu locker = das Stück fällt heraus oder wackelt. Passend = es lässt sich mit leichtem Daumendruck einschieben, sitzt fest und wackelt nicht. Zu stramm = geht nur mit Gewalt oder gar nicht hinein.".to_string(),
+        "7. Den Kerf-Wert des passenden Schlitzes aus der Liste in Schritt 4 nehmen. Liegt die beste Passung zwischen zwei Schlitzen (einer etwas zu locker, der nächste etwas zu stramm), den Mittelwert der beiden nehmen.".to_string(),
+    ];
+    if strip {
+        a.push("8. Gegenprobe mit dem Messstreifen: die 10 Stäbe (je 5 mm gezeichnet) herauslösen, flach und ohne Lücke mit den Schnittkanten dicht aneinanderlegen und die Gesamtlänge L mit dem Messschieber messen. Kerf = (50 − L) / 10. Beispiel: L = 48,2 mm → Kerf = 0,18 mm.".to_string());
+        a.push("9. Der Messstreifen zeigt die reine Breite der Laserfuge, der Kamm die Passung im echten Material. Weichen beide ab, für Boxen den Wert vom Kamm nehmen; er berücksichtigt auch Materialtoleranz und verkohlte Kanten.".to_string());
+    }
+    a.push(format!(
+        "{}. Den gefundenen Wert bei den Boxen im Feld „Schnittbreite (Kerf)“ eintragen. Gilt für dieses Material, diese Stärke und diese Laser-Einstellungen; bei anderem Holz oder anderer Leistung neu testen.",
+        a.len() + 1
+    ));
+    a
+}
+
 /// Kerf-Prüfkamm und Messstreifen.
 fn kerf_test(pr: &Params) -> Result<Built, String> {
     let t = pr.t;
@@ -346,10 +380,7 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
         "typ": "kerftest",
         "staerke_mm": t,
         "schlitze": slots,
-        "anleitung": format!(
-            "Kamm schneiden und eine Kante des Materials ({t} mm) in die Schlitze stecken. Der Schlitz, der stramm, aber ohne Gewalt hält, nennt den Kerf-Wert (Nummer = Anzahl der Punkte darunter). {}",
-            if pr.strip { "Messstreifen: die 10 Stäbe dicht aneinanderlegen und die Gesamtlänge L messen; Kerf = (50 − L) / 10." } else { "" }
-        ),
+        "anleitung": anleitung(t, &ks, pr.strip),
     });
     Ok(Built { panels, info, layout: Some(layout) })
 }

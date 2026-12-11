@@ -1,6 +1,6 @@
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 
 def mm(title, default, minimum=None, maximum=None, section=None, desc=None, when=None):
     d = {"type": "number", "title": title, "default": default, "minimum": minimum, "maximum": maximum,
@@ -50,9 +50,9 @@ props = {
     "schienenhoehe": mm("Höhe untere Schiene", 0, 0, 100, "Deckel & Extras", "0 = doppelte Materialstärke", only("schiebedeckel")),
     "stift": mm("Stiftdurchmesser", 3, 1, 20, "Deckel & Extras", "Rundstab, Filament, Schraube; gebohrt wird mit +0,2 mm", only("scharnier")),
     "deckelhoehe": mm("Deckelhöhe", 0, 0, 500, "Deckel & Extras", "Gesamthöhe des Deckels; 0 = automatisch (mind. 15 mm)", only("scharnier")),
-    "kerf_von": mm("Kerf von", 0.0, 0, 1, "Kerftest", "Schlitz 1 ist für diesen Kerf vorkompensiert", only("kerftest")),
-    "kerf_bis": mm("Kerf bis", 0.3, 0, 1, "Kerftest", None, only("kerftest")),
-    "kerf_schritt": mm("Schritt", 0.05, 0.005, 1, "Kerftest", "2 bis 12 Schlitze", only("kerftest")),
+    "kerf_von": mm("Kerf von", 0.0, 0, 1, "Kerftest", "Kerf-Wert von Schlitz 1 (1 Loch darunter)", only("kerftest")),
+    "kerf_bis": mm("Kerf bis", 0.3, 0, 1, "Kerftest", "Kerf-Wert des letzten Schlitzes (meiste Löcher)", only("kerftest")),
+    "kerf_schritt": mm("Schritt", 0.05, 0.005, 1, "Kerftest", "Kerf-Unterschied von Schlitz zu Schlitz; jedes Loch mehr = ein Schritt mehr. 2 bis 12 Schlitze", only("kerftest")),
     "messstreifen": {"type": "boolean", "title": "Messstreifen (10 × 5 mm)", "default": True, "x-solidcraft-section": "Kerftest",
                      "description": "Stäbe zusammenschieben, Länge L messen: Kerf = (50 − L) / 10",
                      "x-solidcraft-visible-when": only("kerftest")},
@@ -63,6 +63,10 @@ props = {
     "plattenbreite": mm("Plattenbreite", 400, 20, 5000, "Ausgabe", "Breite des Materials, auf das das Layout verteilt wird"),
     "abstand": mm("Abstand der Teile", 3, 0, 50, "Ausgabe"),
 }
+
+HELP = "https://github.com/gbomacfly/solidcraft-laser-box#kerftest"
+for key in ("kerf", "kerf_von", "kerf_bis", "kerf_schritt", "messstreifen"):
+    props[key]["x-solidcraft-help"] = HELP
 
 def matches(cond, t):
     if cond is None:
@@ -88,7 +92,13 @@ DESC = {
     "offen": "Box ohne Deckel, z. B. Schublade oder Sortierkasten.",
     "schiebedeckel": "Deckel gleitet zwischen eingeleimten Schienen und lässt sich nach vorn herausziehen.",
     "scharnier": "Stülpdeckel mit Wangen außen, drehbar auf einem Stift hinter der Rückwand. Öffnet bis über 100°.",
-    "kerftest": "Prüfkamm mit vorkompensierten Schlitzen und Messstreifen: ermittelt die Schnittbreite deines Lasers.",
+    "kerftest": ("Ermittelt die Schnittbreite (Kerf) deines Lasers. So gehst du vor: Materialstärke messen und eintragen, "
+                 "das Laser-Layout ohne Kerf-Ausgleich in der Laser-Software schneiden. Der Prüfkamm hat oben Schlitze, "
+                 "jeder für einen anderen Kerf-Wert gezeichnet. Die kleinen Löcher darunter sind nur die Nummer des Schlitzes: "
+                 "1 Loch = Schlitz 1 = „Kerf von“, jedes weitere Loch = ein „Schritt“ mehr (Standard: 1 Loch 0,00 mm, 2 Löcher 0,05 mm … 7 Löcher 0,30 mm). "
+                 "Ein Reststück desselben Materials in die Schlitze stecken: Der Schlitz, in dem es mit leichtem Druck fest sitzt und nicht wackelt, "
+                 "nennt deinen Kerf. Messstreifen zur Gegenprobe: die 10 Stäbe dicht aneinanderlegen, Länge L messen, Kerf = (50 − L) / 10. "
+                 "Den Wert dann bei den Boxen unter „Schnittbreite (Kerf)“ eintragen."),
 }
 
 def type_entry(t, title):

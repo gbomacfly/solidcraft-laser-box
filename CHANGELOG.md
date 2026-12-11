@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.3.2
+- Kerftest: ausführliche Anleitung im Dialog, in der Rückmeldung (mit den Werten des erzeugten Kamms) und in der README; die Löcher unter den Schlitzen sind als Nummerierung erklärt, mit Tabelle Löcher → Kerf. Die Kerf-Felder verlinken auf die Anleitung.
+
 ## 0.3.1
 - Typ-Auswahl ohne Scrollen: Die Bilder sind jetzt Kachel-Bilder (`x-solidcraft-swatch`) statt großer Vorschaubilder, alle fünf Typen passen ins Auswahlfenster.
 

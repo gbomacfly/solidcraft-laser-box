@@ -1,6 +1,6 @@
 [package]
 name = "laser_box"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2024"
 publish = false
 
