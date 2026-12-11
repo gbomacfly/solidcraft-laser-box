@@ -1,0 +1,1 @@
+{"entry": "offen", "params": {"griffloch": true, "breite": 120, "hoehe": 50}, "expect": {"reply": {"result": {"griffloch_mm": [45, 15]}}, "model": {"body_count": 5}}}

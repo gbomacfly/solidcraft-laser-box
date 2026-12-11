@@ -11,6 +11,7 @@ mod component {
 
     use craft::plugin::commands;
     use craft::plugin::control;
+    use craft::plugin::forms;
     use craft::plugin::types::{FieldFailure, PluginError};
     use exports::craft::plugin::entry::Guest;
     use serde_json::Value;
@@ -20,6 +21,19 @@ mod component {
     impl Guest for Plugin {
         fn execute(entry: String, params: String) -> Result<String, PluginError> {
             let params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
+            if entry == "box" {
+                // Auswahl-Dialog: Er schickt nur `typ`, dann öffnet sich das Formular dieses Typs.
+                // Mit weiteren Werten (Skripte, MCP) wird direkt gebaut.
+                let typ = params.get("typ").and_then(Value::as_str).unwrap_or("geschlossen").to_string();
+                if crate::plan::kind_of(&typ).is_none() {
+                    return Err(invalid("typ", format!("unbekannter Typ `{typ}`")));
+                }
+                let only_typ = params.as_object().is_none_or(|m| m.keys().all(|k| k == "typ"));
+                if only_typ {
+                    forms::open(&typ, "{}")?;
+                    return Ok(serde_json::json!({"formular": typ}).to_string());
+                }
+            }
             let ctx = context()?;
             let plan = crate::plan::plan(&entry, &params, &ctx).map_err(|(f, m)| invalid(&f, m))?;
             let total = plan.commands.len();

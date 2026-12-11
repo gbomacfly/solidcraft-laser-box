@@ -1,1 +1,1 @@
-{"entry": "box", "params": {"typ": "offen", "faecher_x": "40*drei"}, "expect": {"error": "invalid_input", "message": "Anzahl"}}
+{"entry": "offen", "params": {"faecher_x": "40*drei"}, "expect": {"error": "invalid_input", "message": "Anzahl"}}

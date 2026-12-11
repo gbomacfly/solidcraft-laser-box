@@ -1,1 +1,1 @@
-{"entry": "box", "params": {"typ": "kerftest", "kerf_von": 0, "kerf_bis": 1, "kerf_schritt": 0.05}, "expect": {"error": "invalid_input", "message": "Schlitze"}}
+{"entry": "kerftest", "params": {"kerf_von": 0, "kerf_bis": 1, "kerf_schritt": 0.05}, "expect": {"error": "invalid_input", "message": "Schlitze"}}

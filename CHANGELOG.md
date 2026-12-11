@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.0
+- Zweistufiger Dialog: **Laser-Box** öffnet zuerst nur die Typ-Auswahl mit Vorschaubildern, **Weiter** öffnet das Formular dieses Typs mit genau seinen Feldern, in fester Reihenfolge und mit aufklappbaren Abschnitten.
+- Jeder Typ ist ein eigener Befehl (`laser-box.geschlossen`, `.offen`, `.schiebedeckel`, `.scharnier`, `.kerftest`) für Skripte und MCP; `laser-box.box` mit `typ` und weiteren Werten baut weiterhin direkt.
+
 ## 0.2.2
 - Live-Vorschau im Dialog funktioniert: Die Vorschau läuft in SolidCraft ohne Befehlsgruppen, daher zeichnet das Plugin dort die Konturen direkt (`sketch.line`, `sketch.circle.center`) statt per SVG-Import. Bei sehr vielen Teilen lässt die Vorschau Löcher und das Layout weg; „Erzeugen“ baut immer alles exakt.
 

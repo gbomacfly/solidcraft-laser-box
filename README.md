@@ -19,9 +19,16 @@ In SolidCraft (ab 0.61) **Einstellungen › Plugins** öffnen und von GitHub ins
 
 ## Bedienung
 
-Im Model-Tab gibt es einen Knopf **Laser-Box** (auch unter Plugins › Laser-Box). Er öffnet einen
-Dialog; oben wählst du unter **Was bauen?** den Typ (mit Vorschaubild), darunter erscheinen nur
-die Felder, die für diesen Typ gelten. **Erzeugen** baut ihn.
+Im Model-Tab gibt es einen Knopf **Laser-Box**. Er öffnet zuerst ein kleines Fenster mit
+**Was bauen?** und Vorschaubildern; **Weiter** öffnet das Formular des gewählten Typs mit genau
+seinen Feldern (Abschnitte lassen sich zuklappen). **Erzeugen** baut ihn, die Vorschau zeigt ihn
+schon beim Eintippen.
+
+Im Plugins-Menü stehen die Typen zusätzlich einzeln, für den direkten Weg. (Ab einer SolidCraft-Version
+mit `host_ui` lassen sie sich dort ausblenden; 0.61 kennt das noch nicht.)
+
+Für Skripte und MCP ist jeder Typ ein eigener Befehl: `laser-box.geschlossen`, `laser-box.offen`,
+`laser-box.schiebedeckel`, `laser-box.scharnier`, `laser-box.kerftest`.
 
 | Typ | Was entsteht |
 |---|---|

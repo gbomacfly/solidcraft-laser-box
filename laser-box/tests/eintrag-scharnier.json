@@ -1,0 +1,1 @@
+{"entry": "scharnier", "params": {"faecher_y": "40*2", "hoehe": 50, "breite": 120}, "expect": {"reply": {"result": {"anzahl_teile": 10, "name": "Box"}}, "model": {"body_count": 10}}}

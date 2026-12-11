@@ -1,6 +1,6 @@
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 
 def mm(title, default, minimum=None, maximum=None, section=None, desc=None, when=None):
     d = {"type": "number", "title": title, "default": default, "minimum": minimum, "maximum": maximum,
@@ -64,6 +64,69 @@ props = {
     "abstand": mm("Abstand der Teile", 3, 0, 50, "Ausgabe"),
 }
 
+def matches(cond, t):
+    if cond is None:
+        return True
+    if "not" in cond:
+        return not matches(cond["not"], t)
+    if "eq" in cond:
+        return t == cond["eq"]
+    if "in" in cond:
+        return t in cond["in"]
+    raise ValueError(cond)
+
+# Gemeinsame Felddefinitionen (ohne Bedingungen) einmal unter $defs, je Typ nur die passenden Felder
+defs = {}
+for key, p in props.items():
+    if key == "typ":
+        continue
+    d = {k: v for k, v in p.items() if k not in ("x-solidcraft-visible-when", "x-solidcraft-defaults")}
+    defs[key] = d
+
+DESC = {
+    "geschlossen": "Rundum geschlossene Box mit Fingerzinken an allen Kanten.",
+    "offen": "Box ohne Deckel, z. B. Schublade oder Sortierkasten.",
+    "schiebedeckel": "Deckel gleitet zwischen eingeleimten Schienen und lässt sich nach vorn herausziehen.",
+    "scharnier": "Stülpdeckel mit Wangen außen, drehbar auf einem Stift hinter der Rückwand. Öffnet bis über 100°.",
+    "kerftest": "Prüfkamm mit vorkompensierten Schlitzen und Messstreifen: ermittelt die Schnittbreite deines Lasers.",
+}
+
+def type_entry(t, title):
+    fields = {}
+    for key, p in props.items():
+        if key == "typ" or not matches(p.get("x-solidcraft-visible-when"), t):
+            continue
+        f = {"$ref": f"#/$defs/{key}"}
+        for rule in p.get("x-solidcraft-defaults", []):
+            if matches(rule["when"], t):
+                f["default"] = rule["value"]
+                break
+        fields[key] = f
+    return {
+        "name": t,
+        "effect": "edit",
+        "model_group": False,
+        "input_schema": {"type": "object", "title": title, "description": DESC[t],
+                         "x-solidcraft-icon": "icons/laser-box.svg",
+                         "x-solidcraft-field-order": "declared",
+                         "x-solidcraft-sections": "collapsible",
+                         "x-solidcraft-submit-label": "Erzeugen",
+                         "properties": fields},
+    }
+
+chooser = {
+    "name": "box",
+    "effect": "edit",
+    "input_schema": {"type": "object", "title": "Laser-Box",
+                     "description": "Wähle, was du bauen willst. Weiter öffnet die Einstellungen dazu.",
+                     "x-solidcraft-icon": "icons/laser-box.svg",
+                     "x-solidcraft-preview": False,
+                     "x-solidcraft-submit-label": "Weiter",
+                     "properties": {"typ": props["typ"]},
+                     "additionalProperties": True},
+    "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-Box"}],
+}
+
 manifest = {
     "id": "laser-box",
     "name": "Laser-Box",
@@ -71,23 +134,15 @@ manifest = {
     "description": "Fingerzinken-Boxen für den Lasercutter nach dem Vorbild von boxes.py (geschlossen, offen, Schiebe- und Scharnierdeckel, mit Fächern) und ein Kerftest; als 3D-Modell und Laser-Layout.",
     "min_host_version": "0.61.0",
     "updates": {"github": "gbomacfly/solidcraft-laser-box"},
-    "capabilities": ["commands@0.2", "storage@0.1"],
+    "capabilities": ["commands@0.2", "storage@0.1", "forms@0.1"],
+    "$defs": defs,
     "runtime": {
         "module": "laser-box.wasm",
         "data_format": 1,
         "commands": ["document.inspect", "inspect.measure", "storage.get", "storage.patch", "plugin.preview",
                      "sketch.line", "sketch.circle.center",
                      "sketch.create", "sketch.insert_svg", "sketch.finish", "solid.extrude"],
-        "entries": [{
-            "name": "box",
-            "effect": "edit",
-            "input_schema": {"type": "object", "title": "Laser-Box",
-                             "description": "Box für den Lasercutter oder Kerftest erzeugen: als 3D-Modell und flaches Laser-Layout.",
-                             "x-solidcraft-icon": "icons/laser-box.svg",
-                             "x-solidcraft-submit-label": "Erzeugen",
-                             "properties": props},
-            "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-Box"}],
-        }],
+        "entries": [chooser] + [type_entry(t, title) for t, title in TYPES],
         "permissions": {"command_groups": ["file"]},
         "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 256},
     },

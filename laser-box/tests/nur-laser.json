@@ -1,1 +1,1 @@
-{"entry": "box", "params": {"typ": "offen", "ausgabe": "laser"}, "expect": {"reply": {"result": {"anzahl_teile": 5}}, "model": {"body_count": 0}}}
+{"entry": "offen", "params": {"ausgabe": "laser"}, "expect": {"reply": {"result": {"anzahl_teile": 5}}, "model": {"body_count": 0}}}

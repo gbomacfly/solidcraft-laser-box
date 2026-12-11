@@ -1,1 +1,1 @@
-{"entry": "box", "params": {"typ": "scharnier"}, "expect": {"reply": {"result": {"anzahl_teile": 9, "deckelhoehe_mm": 15}}, "model": {"body_count": 9}}}
+{"entry": "scharnier", "params": {}, "expect": {"reply": {"result": {"anzahl_teile": 9, "deckelhoehe_mm": 15}}, "model": {"body_count": 9}}}
