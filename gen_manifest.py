@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"
@@ -194,6 +194,51 @@ def build():
         "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-Box"}],
     }
 
+    S_SHEET = T("Platte", "Sheet")
+    S_FILE = T("Datei", "File")
+    export = {
+        "name": "dxf",
+        "effect": "edit",
+        "input_schema": {
+            "type": "object", "title": T("Laser-DXF für Plattengröße", "Laser DXF for a sheet size"),
+            "description": T(
+                "Verteilt die Teile der Laser-Layouts platzsparend auf Platten der angegebenen Größe, legt je Platte eine Skizze "
+                "an (Plattenrahmen als Hilfslinie) und schreibt je Platte eine DXF in mm in den Export-Ordner. Den Ordner wählst du "
+                "beim Installieren, ändern unter Einstellungen › Plugins. Die Konturen sind schon kerf-kompensiert.",
+                "Lays the parts of the laser layouts out on as few sheets of the given size as possible, adds a sketch per sheet "
+                "(the sheet frame as construction geometry) and writes one DXF per sheet, in mm, into the export folder. You choose "
+                "the folder when installing; change it in Settings › Plugins. The contours are already kerf-compensated."),
+            "x-solidcraft-icon": "icons/laser-box.svg",
+            "x-solidcraft-preview": False,
+            "x-solidcraft-field-order": "declared",
+            "x-solidcraft-sections": "collapsible",
+            "x-solidcraft-submit-label": T("Exportieren", "Export"),
+            "properties": {
+                "plattenbreite": mm(T("Plattenbreite", "Sheet width"), 400, 20, 5000, S_SHEET),
+                "plattenhoehe": mm(T("Plattenhöhe", "Sheet height"), 300, 20, 5000, S_SHEET),
+                "rand": mm(T("Randabstand", "Edge margin"), 5, 0, 100, S_SHEET,
+                           T("Freier Rand an allen vier Plattenkanten", "Free margin along all four sheet edges")),
+                "abstand": mm(T("Abstand der Teile", "Gap between parts"), 3, 0, 50, S_SHEET,
+                              T("Mindestabstand zwischen zwei Teilen", "Minimum distance between two parts")),
+                "drehen": {"type": "boolean", "title": T("Teile um 90° drehen erlaubt", "Allow turning parts by 90°"), "default": True,
+                           "x-solidcraft-section": S_SHEET,
+                           "description": T("Aus bei Holz mit Maserrichtung", "Turn off for wood with a grain direction")},
+                "skizzen": {"type": "string", "title": T("Laser-Layouts", "Laser layouts"), "default": "", "maxLength": 500,
+                            "x-solidcraft-section": S_FILE,
+                            "description": T("Skizzennamen, durch Komma getrennt. Leer = alle Laser-Layouts im Entwurf.",
+                                             "Sketch names, separated by commas. Empty = every laser layout in the design.")},
+                "datei": {"type": "string", "title": T("Name", "Name"), "default": "Laser", "maxLength": 40,
+                          "x-solidcraft-section": S_FILE,
+                          "description": T("„Laser“ ergibt die Skizzen „Laser Platte 1 …“ und die Dateien Laser-Platte-1.dxf …; gleichnamige alte Platten werden ersetzt.",
+                                           "\"Laser\" gives the sketches \"Laser sheet 1 …\" and the files Laser-sheet-1.dxf …; old sheets of that name are replaced.")},
+                "ebenen": {"type": "string", "title": T("DXF-Ebenen", "DXF layers"), "default": "eine", "x-solidcraft-section": S_FILE, "oneOf": [
+                    {"const": "eine", "title": T("Alles auf Ebene 0", "Everything on layer 0")},
+                    {"const": "getrennt", "title": T("Außenkonturen OUTLINE, Innenkonturen CUT", "Outer contours OUTLINE, inner contours CUT")}]},
+            },
+        },
+        "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-DXF"}],
+    }
+
     pid = "laser-box" if LANG == "de" else "laser-box-en"
     return pid, {
         "id": pid,
@@ -211,9 +256,10 @@ def build():
             "data_format": 1,
             "commands": ["document.inspect", "inspect.measure", "storage.get", "storage.patch", "plugin.preview",
                          "sketch.line", "sketch.circle.center",
-                         "sketch.create", "sketch.insert_svg", "sketch.finish", "solid.extrude"],
-            "entries": [chooser] + [type_entry(t, title) for t, title in types],
-            "permissions": {"command_groups": ["file"]},
+                         "sketch.create", "sketch.insert_svg", "sketch.finish", "solid.extrude",
+                         "sketch.export_dxf", "sketch.insert_dxf", "sketch.construction", "timeline.delete"],
+            "entries": [chooser] + [type_entry(t, title) for t, title in types] + [export],
+            "permissions": {"command_groups": ["file"], "files": [{"name": "export", "read": True, "write": True}]},
             "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 256},
         },
     }

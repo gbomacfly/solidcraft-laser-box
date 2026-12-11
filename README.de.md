@@ -120,17 +120,42 @@ mit den Werten des erzeugten Kamms.
 Jeder Lauf ist ein Rückgängig-Schritt. Weitere Boxen landen automatisch rechts neben den
 vorhandenen; ist der Name schon vergeben, wird nummeriert (Box, Box 2, …).
 
-## Laser-Layout exportieren
+## Laser-DXF für eine Plattengröße
 
-Die Skizze heißt `<Name> Laser-Layout`. Exportieren über das Kontextmenü der Skizze oder per
-Befehl `sketch.export_svg` / `sketch.export_dxf` mit `{"sketch": "Box Laser-Layout", "path": "…"}`.
-Die Konturen sind rot (Schneiden) und 1:1 in mm.
+Der Knopf **Laser-DXF** im Model-Tab verteilt die Teile aller Laser-Layouts im Entwurf
+platzsparend auf Platten deiner Materialgröße und schreibt je Platte eine DXF:
+
+- **Plattenbreite × Plattenhöhe**, **Randabstand** (frei an allen vier Kanten) und **Abstand der
+  Teile**.
+- **Teile um 90° drehen erlaubt**: Ausschalten bei Holz mit Maserrichtung.
+- **Laser-Layouts**: leer = alle Skizzen `… Laser-Layout` im Entwurf, oder bestimmte Namen mit
+  Komma getrennt. Mehrere Boxen landen gemeinsam auf denselben Platten.
+- **Name**: `Laser` ergibt die Skizzen `Laser Platte 1, 2, …` und die Dateien
+  `Laser-Platte-1.dxf, …`. Ein neuer Export mit demselben Namen ersetzt die alten Platten.
+- **DXF-Ebenen**: alles auf Ebene 0, oder Außenkonturen auf `OUTLINE` und Innenkonturen auf `CUT`
+  (praktisch, um innen zuerst zu schneiden).
+
+Die Verteilung arbeitet mit den umschließenden Rechtecken der Teile (MaxRects, mehrere
+Sortierungen, die beste gewinnt). Was sich im Layout berührt, bleibt zusammen, etwa die Stäbe
+des Kerf-Messstreifens. Ein Teil, das nicht auf die Platte passt, wird mit Größe gemeldet. Die
+Rückmeldung nennt je Platte Datei, Teilezahl und Belegung in Prozent.
+
+Im Entwurf entsteht je Platte eine Skizze unter den Layouts, mit dem Plattenrahmen als
+Hilfslinie; in der DXF fehlt der Rahmen. Die Dateien sind in mm und schon kerf-kompensiert,
+in der Laser-Software also keinen Ausgleich mehr einstellen.
+
+**Export-Ordner:** SolidCraft lässt Plugins nur in Ordner schreiben, die du beim Installieren
+freigibst. Das Installationsfenster fragt nach dem Ordner `export`; ändern lässt er sich unter
+**Einstellungen › Plugins**.
+
+Einzelne Layouts lassen sich weiterhin direkt exportieren: Kontextmenü der Skizze oder
+`sketch.export_dxf` mit `{"sketch": "Box Laser-Layout", "path": "…"}`.
 
 ## Rechte
 
-Das Plugin braucht die Befehlsgruppe **file**, weil `sketch.insert_svg` dort einsortiert ist. Es
-nutzt sie nur, um die erzeugten Konturen als SVG-Text in Skizzen einzufügen; es liest oder
-schreibt keine Dateien. Die Live-Vorschau im Dialog bekommt diese Gruppe von SolidCraft nicht;
+Das Plugin braucht die Befehlsgruppe **file**, weil `sketch.insert_svg`, `sketch.insert_dxf` und
+`sketch.export_dxf` dort einsortiert sind. Dateien schreibt es nur über **Laser-DXF**, und nur in
+den freigegebenen Export-Ordner; es liest keine Dateien. Die Live-Vorschau im Dialog bekommt diese Gruppe von SolidCraft nicht;
 dort zeichnet das Plugin die Konturen direkt als Linienzüge (Bögen angenähert, bei sehr vielen Teilen
 ohne Löcher und Layout). **Erzeugen** baut immer exakt. Im Entwurf merkt es sich (Plugin-Daten) nur den rechten Rand seiner
 Layouts, damit die nächste Box daneben landet.
@@ -150,6 +175,9 @@ solidcraft-cli plugin check laser-box-en && solidcraft-cli plugin test laser-box
 Die Sprache steckt im Cargo-Feature `en`: Alle Texte stehen in `laser-box-src` als
 `t!("deutsch", "english")` nebeneinander, `gen_manifest.py all` schreibt beide `plugin.json`.
 
+`cargo run --bin plan -- dxf '{"plattenbreite":300,"plattenhoehe":200}' a.dxf b.dxf` verteilt
+exportierte Layouts auf Platten und schreibt das passende Skript nach `script.json`.
+
 `cargo run --bin plan -- box '{"typ":"offen","faecher_x":"40*3"}'` (in `laser-box-src`, englisch mit `--features en`) schreibt
 ein `solidcraft-cli run`-Skript (`script.json`) und das Layout (`layout.svg`), ganz ohne SolidCraft-GUI.
 
@@ -166,6 +194,7 @@ Die CI baut und testet jeden Push. Ein Release entsteht so: Version in `gen_mani
 | `laser-box-src/src/geom.rs` | Konturen aus Linien und Bögen, Kerf-Versatz, SVG |
 | `laser-box-src/src/panel.rs` | Platten mit Zinkenkanten, Ecken, Löchern, Lage im Raum |
 | `laser-box-src/src/boxes.rs` | die Boxtypen, Fächer und der Kerftest |
+| `laser-box-src/src/nest.rs` | Laser-DXF: DXF lesen, Teile gruppieren, auf Platten verteilen (MaxRects), DXF schreiben |
 | `laser-box-src/src/plan.rs` | Formularwerte → SolidCraft-Befehle (Skizze, SVG-Import, Extrusion) |
 | `laser-box-src/src/lib.rs` | die Wasm-Komponente (WIT `craft:plugin@0.2.0`) |
 

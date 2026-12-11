@@ -1,5 +1,9 @@
 # Changelog / Änderungen
 
+## 0.5.0
+- Laser DXF for a sheet size: a new **Laser-DXF** button lays the parts of all laser layouts out on as few sheets of a given width × height as possible (MaxRects with margin, gap and optional 90° turns), adds one sketch per sheet with the sheet frame as construction geometry and writes one DXF per sheet into an export folder approved at install. Old sheets of the same name are replaced.
+- Laser-DXF für eine Plattengröße: Der neue Knopf **Laser-DXF** verteilt die Teile aller Laser-Layouts auf möglichst wenige Platten der angegebenen Breite × Höhe (MaxRects mit Rand, Abstand und wahlweise 90°-Drehung), legt je Platte eine Skizze mit dem Plattenrahmen als Hilfslinie an und schreibt je Platte eine DXF in einen beim Installieren freigegebenen Export-Ordner. Alte Platten mit demselben Namen werden ersetzt.
+
 ## 0.4.0
 - English / Englisch: a second package `laser-box-en` with English dialogs, part names, reply keys and instructions, built from the same code (Cargo feature `en`). SolidCraft does not expose its UI language to plugins, so the language is chosen by installing one of the two packages. README in English (`README.md`) and German (`README.de.md`).
 - Deutsch: zweites Paket `laser-box-en` mit englischen Dialogen, Teilenamen, Antwort-Schlüsseln und Anleitung, aus demselben Code (Cargo-Feature `en`). SolidCraft gibt Plugins die Sprache der Oberfläche nicht preis, deshalb wird die Sprache über das installierte Paket gewählt. README auf Englisch (`README.md`) und Deutsch (`README.de.md`).

@@ -1,0 +1,1 @@
+{"entry": "dxf", "design": "zwei-layouts.sc", "params": {"plattenbreite": 600, "plattenhoehe": 400, "datei": "Regal", "ebenen": "getrennt"}, "expect": {"reply": {"result": {"platten": 1, "ebenen": "OUTLINE / CUT"}}, "files": ["export/Regal-Platte-1.dxf"]}}
