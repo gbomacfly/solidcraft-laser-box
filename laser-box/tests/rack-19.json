@@ -1,0 +1,1 @@
+{"entry": "rack", "params": {"tiefe": 150}, "expect": {"reply": {"result": {"anzahl_teile": 6}}, "model": {"body_count": 6}}}

@@ -1,8 +1,7 @@
-use laser_box::boxes::{build, Kind, Params};
+use laser_box::boxes::{build, Kind};
 #[test]
 fn kerf_grows_outline_and_shrinks_holes() {
-    let pr = Params { kind: Kind::Hinge, x: 100.0, y: 80.0, h: 60.0, outside: false, t: 3.0, finger: 0.0,
-        sx: vec![48.5, 48.5], sy: vec![], divider_h: 0.0, grip: true, clearance: 0.5, rail_h: 0.0, pin: 3.0, lid_h: 0.0, kerf_from: 0.0, kerf_to: 0.3, kerf_step: 0.05, strip: true };
+    let pr = laser_box::plan::params_from(Kind::Hinge, &serde_json::json!({"breite": 100.0, "tiefe": 80.0, "hoehe": 60.0})).unwrap();
     let b = build(&pr).unwrap();
     for pn in &b.panels {
         let s = pn.shape();

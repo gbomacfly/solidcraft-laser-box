@@ -33,7 +33,7 @@ pub fn reply_keys(v: serde_json::Value) -> serde_json::Value {
         ("anzahl_teile", "part_count"), ("skizze", "sketch"), ("groesse_mm", "size_mm"),
         ("befehle", "commands"), ("schlitze", "slots"), ("schlitz", "slot"), ("punkte", "holes"),
         ("gezeichnete_breite_mm", "drawn_width_mm"), ("anleitung", "instructions"), ("formular", "form"),
-        ("platten", "sheets"), ("platte", "sheet"), ("plattengroesse_mm", "sheet_size_mm"), ("ebenen", "layers"),
+        ("platten", "sheets"), ("beschriftung", "label"), ("grundplatte_mm", "base_plate_mm"), ("griffe_mm", "handles_mm"), ("kerbtiefe_mm", "notch_depth_mm"), ("schrauben", "screws"), ("anzahl", "count"), ("groesse", "size"), ("zoll", "inch"), ("hoeheneinheiten", "rack_units"), ("frontplatte_mm", "front_panel_mm"), ("gehaeuse_aussen_mm", "housing_outer_mm"), ("etagen", "levels"), ("etagenabstand_mm", "level_spacing_mm"), ("raster", "grid"), ("oeffnung_mm", "opening_mm"), ("ausschnitte", "cutouts"), ("platte", "sheet"), ("plattengroesse_mm", "sheet_size_mm"), ("ebenen", "layers"),
         ("dateien", "files"), ("datei", "file"), ("belegung_prozent", "fill_percent"), ("ordner", "folder"), ("skizzen", "sketches"),
     ];
     match v {

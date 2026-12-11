@@ -2,11 +2,13 @@
 
 **Deutsch** · [English](README.md)
 
-![Die vier Boxtypen](docs/vorschau.png)
+![Die vier Grundtypen](docs/vorschau.png)
 
 Fingerzinken-Boxen für den Lasercutter, nach dem Vorbild von [boxes.py](https://boxes.hackerspace-bamberg.de),
 direkt in SolidCraft: als maßhaltiges 3D-Modell (jede Platte ein eigener Körper, zusammengesteckt)
-und als flaches Laser-Layout in einer Skizze, mit Kerf-Ausgleich.
+und als flaches Laser-Layout in einer Skizze, mit Kerf-Ausgleich. 15 Bauarten plus Kerftest.
+
+![Weitere Bauarten](docs/neue-typen.png)
 
 ## Installieren
 
@@ -32,26 +34,62 @@ In SolidCraft (ab 0.61) **Einstellungen › Plugins** öffnen und von GitHub ins
 ## Bedienung
 
 Im Model-Tab gibt es einen Knopf **Laser-Box**. Er öffnet zuerst ein kleines Fenster mit
-**Was bauen?** und Vorschaubildern; **Weiter** öffnet das Formular des gewählten Typs mit genau
-seinen Feldern (Abschnitte lassen sich zuklappen). **Erzeugen** baut ihn, die Vorschau zeigt ihn
-schon beim Eintippen.
+**Was bauen?** und Vorschaubildern (bei 16 Kacheln eventuell scrollen); **Weiter** öffnet das
+Formular des gewählten Typs mit genau seinen Feldern (Abschnitte lassen sich zuklappen).
+**Erzeugen** baut ihn, die Vorschau zeigt ihn schon beim Eintippen.
 
 Im Plugins-Menü stehen die Typen zusätzlich einzeln, für den direkten Weg. (Ab einer SolidCraft-Version
 mit `host_ui` lassen sie sich dort ausblenden; 0.61 kennt das noch nicht.)
 
-Für Skripte und MCP ist jeder Typ ein eigener Befehl: `laser-box.geschlossen`, `laser-box.offen`,
-`laser-box.schiebedeckel`, `laser-box.scharnier`, `laser-box.kerftest`.
+Für Skripte und MCP ist jeder Typ ein eigener Befehl, `laser-box.<typ>` mit dem Schlüssel aus der
+Tabelle, z. B. `laser-box.geschlossen` oder `laser-box.gridfinity`.
 
-| Typ | Was entsteht |
+| Typ | Schlüssel | Was entsteht |
+|---|---|---|
+| **Geschlossene Box** | `geschlossen` | Boden, Deckel und vier Wände, alle Kanten gezinkt (ClosedBox) |
+| **Offene Box / Schublade** | `offen` | ohne Deckel, optional Griffloch in der Vorderwand (OpenBox / TypeTray) |
+| **Box mit Schiebedeckel** | `schiebedeckel` | Deckel gleitet zwischen eingeleimten Schienen, Vorderwand niedriger, Griffloch im Deckel |
+| **Box mit Scharnierdeckel** | `scharnier` | Stülpdeckel mit Wangen außen, Stift hinter der Rückwand, öffnet über 100° |
+| **Box mit Stülpdeckel** | `stuelp` | offene Box plus Deckel, der außen über die Wände greift (TwoPiece) |
+| **Box auf Sockelplatte** | `sockel` | Wände stecken mit Zapfen in einer überstehenden Grundplatte mit runden Ecken (BasedBox) |
+| **Kiste mit Griffen** | `kiste` | offene Kiste mit Grifflöchern in den Seitenwänden (Crate) |
+| **Schale mit Trennwänden** | `trennschale` | Trennwände stecken lose in Kerben der Seitenwände und lassen sich umsetzen (DividerTray) |
+| **Fach-Einsatz für Schubladen** | `einsatz` | nur Teiler über Kreuz, ohne Boden und Wände; Breite/Tiefe = Innenmaß der Schublade (TrayInsert) |
+| **Winkel / Buchstütze** | `winkel` | Boden und Rückwand, wahlweise mit Seitenwänden (HalfBox) |
+| **Box mit schräger Oberkante** | `schraeg` | vier eigene Eckhöhen, die Wände laufen schräg (UnevenHeightBox) |
+| **Elektronikgehäuse** | `gehaeuse` | Deckel verschraubt, Muttern in T-Schlitzen der Wände, optional Befestigungslöcher im Boden (ElectronicsBox) |
+| **Rack-Gehäuse 10″ / 19″** | `rack` | Frontplatte mit Langlöchern für Käfigmuttern, Gehäuse dahinter passt zwischen die Schienen (Rack10/19Box) |
+| **Rack für Raspberry Pi & Co.** | `pirack` | U-Rahmen mit Etagen, Bohrbild für Pi 3/4/5 oder Pi Zero (SBCMicroRack) |
+| **Gridfinity-Grundplatte** | `gridfinity` | Rasterplatte 42 mm mit Öffnungen, Bodenplatte und optional Magnetlöcher (GridfinityBase) |
+| **Kerftest** | `kerftest` | Prüfkamm mit vorkompensierten Schlitzen und Messstreifen aus 10 Stäben |
+
+Boxen mit Boden und Wänden können **Fächer** bekommen: Teiler mit Zapfen in Boden und Wänden, über
+Kreuz halb eingeschlitzt. Alle Typen mit Wänden können **Ausschnitte** bekommen (siehe unten).
+
+## Ausschnitte
+
+Im Abschnitt **Ausschnitte** stehen Löcher für Lüfter, Motoren, Buchsen, Schalter oder Kabel,
+mehrere durch `;` getrennt:
+
+```
+<wand> <art> <größe> [@ x,y]
+```
+
+| Teil | Werte |
 |---|---|
-| **Geschlossene Box** | Boden, Deckel und vier Wände, alle Kanten gezinkt (ClosedBox) |
-| **Offene Box / Schublade** | ohne Deckel, optional Griffloch in der Vorderwand (OpenBox / TypeTray) |
-| **Box mit Schiebedeckel** | Deckel gleitet zwischen eingeleimten Schienen, Vorderwand niedriger, Griffloch im Deckel |
-| **Box mit Scharnierdeckel** | Stülpdeckel mit Wangen außen, Stift hinter der Rückwand, öffnet über 100° |
-| **Kerftest** | Prüfkamm mit vorkompensierten Schlitzen und Messstreifen aus 10 Stäben |
+| Wand | `vorne`, `hinten`, `links`, `rechts`, `deckel` (oder `oben`), `boden` (oder `unten`) |
+| `rund <Ø>` | rundes Loch, z. B. `rund 12` für eine Buchse |
+| `rechteck <B>x<H>` | Rechteck, z. B. `rechteck 20x10` für einen Wippschalter |
+| `luefter <größe>` | Lüfteröffnung mit vier Schraublöchern: 25, 30, 40, 50, 60, 70, 80, 92, 120, 140 |
+| `nema <17\|23>` | Schrittmotor: Mittelloch für den Bund plus vier Schraublöcher |
+| `@ x,y` | Versatz der Mitte von der Wandmitte in mm, **von außen gesehen** (x nach rechts, y nach oben); ohne = mittig |
 
-Alle Typen können **Fächer** bekommen: Teiler mit Zapfen in Boden und Wänden, über Kreuz halb
-eingeschlitzt.
+Beispiel: `hinten luefter 80; vorne rund 12 @ -30,0; vorne rechteck 20x10 @ 25,0`
+
+Die englischen Wörter (`back fan 80; front round 12 @ -30,0`) gehen in beiden Paketen. Ein
+Ausschnitt, der über die Wand hinausragt (1 mm Rand), einen Teiler-Schlitz trifft oder an einer
+Wand liegt, die der Typ nicht hat, wird mit Grund gemeldet. Bei der schrägen Box darf er nicht
+über der Schräge liegen; beim Rack-Gehäuse ist `vorne` die Frontplatte.
 
 ## Kerftest
 
@@ -63,36 +101,39 @@ den Wert, den du danach bei den Boxen unter **Schnittbreite (Kerf)** einträgst.
 
 **Was entsteht:** ein Prüfkamm mit mehreren Schlitzen oben und ein Messstreifen aus 10 Stäben.
 
-**Die Löcher unter den Schlitzen** sind nur die Nummer des Schlitzes, zum Abzählen. Sie haben
-sonst keine Funktion:
+**Unter jedem Schlitz steht sein Kerf-Wert** in mm, genau so geschrieben, wie du ihn im Feld
+**Schnittbreite (Kerf)** einträgst (mit Punkt, z. B. `0.15`). Die Zahlen sind dünne
+Markierungslinien in Sieben-Segment-Form: mit wenig Leistung gravieren oder ritzen. Beim Export mit
+**getrennten Ebenen** liegen sie auf der eigenen Ebene `MARK` (grün), damit du ihr in der
+Laser-Software eine Gravur-Einstellung geben kannst. In der Vorschau oben sind sie grün.
 
-| Löcher unter dem Schlitz | Schlitz | gezeichnet für Kerf (Standard) | gezeichnete Breite bei 3 mm Material |
-|---|---|---|---|
-| 1 | 1 (ganz links) | 0,00 mm | 3,00 mm |
-| 2 | 2 | 0,05 mm | 2,95 mm |
-| 3 | 3 | 0,10 mm | 2,90 mm |
-| 4 | 4 | 0,15 mm | 2,85 mm |
-| 5 | 5 | 0,20 mm | 2,80 mm |
-| 6 | 6 | 0,25 mm | 2,75 mm |
-| 7 | 7 (ganz rechts) | 0,30 mm | 2,70 mm |
+| Wert unter dem Schlitz | Schlitz | gezeichnete Breite bei 3 mm Material |
+|---|---|---|
+| 0.00 | 1 (ganz links) | 3,00 mm |
+| 0.05 | 2 | 2,95 mm |
+| 0.10 | 3 | 2,90 mm |
+| 0.15 | 4 | 2,85 mm |
+| 0.20 | 5 | 2,80 mm |
+| 0.25 | 6 | 2,75 mm |
+| 0.30 | 7 (ganz rechts) | 2,70 mm |
 
-Allgemein: **n Löcher = Kerf von + (n − 1) × Schritt.** Jeder Schlitz ist um seinen Kerf-Wert
-schmaler gezeichnet als das Material dick ist. Schneidet der Laser genau diese Fugenbreite weg,
-ist der Schlitz danach exakt so breit wie das Material.
+Jeder Schlitz ist um seinen Kerf-Wert schmaler gezeichnet als das Material dick ist. Schneidet der
+Laser genau diese Fugenbreite weg, ist der Schlitz danach exakt so breit wie das Material.
 
 **Schritt für Schritt:**
 
 1. Das Material mit dem Messschieber messen und genau diese Stärke im Dialog eintragen.
 2. Das Laser-Layout exportieren und mit deinen normalen Schneide-Einstellungen schneiden. Einen
-   Kerf-Ausgleich in der Laser-Software dabei ausschalten, sonst wird doppelt ausgeglichen.
+   Kerf-Ausgleich in der Laser-Software dabei ausschalten, sonst wird doppelt ausgeglichen. Die
+   Zahlen nur gravieren oder ritzen (Ebene `MARK`), nicht durchschneiden.
 3. Ein Reststück desselben Materials mit sauber geschnittener Kante nacheinander in die Schlitze
-   stecken, von links (1 Loch, am lockersten) nach rechts (am strammsten).
+   stecken, von links (am lockersten) nach rechts (am strammsten).
 4. Bewerten:
    - **zu locker:** das Stück fällt heraus oder wackelt;
    - **passend:** es lässt sich mit leichtem Daumendruck einschieben, sitzt fest und wackelt nicht;
    - **zu stramm:** geht nur mit Gewalt oder gar nicht hinein.
-5. Löcher unter dem passenden Schlitz zählen und den Kerf-Wert aus der Tabelle nehmen. Liegt die
-   beste Passung zwischen zwei Schlitzen, den Mittelwert der beiden nehmen.
+5. Den Wert unter dem passenden Schlitz ablesen. Liegt die beste Passung zwischen zwei Schlitzen,
+   den Mittelwert der beiden nehmen.
 6. **Gegenprobe mit dem Messstreifen:** die 10 Stäbe (je 5 mm gezeichnet) herauslösen, flach und
    ohne Lücke mit den Schnittkanten dicht aneinanderlegen und die Gesamtlänge L messen.
    Kerf = (50 − L) / 10. Beispiel: L = 48,2 mm ergibt 0,18 mm.
@@ -104,12 +145,14 @@ ist der Schlitz danach exakt so breit wie das Material.
 
 Passt keiner der Schlitze (alle zu locker oder alle zu stramm), den Bereich mit **Kerf von**,
 **Kerf bis** und **Schritt** verschieben und neu schneiden. Für eine feinere Abstufung den
-Schritt verkleinern, zum Beispiel 0,02 mm. Die Rückmeldung des Plugins nennt dieselbe Anleitung
-mit den Werten des erzeugten Kamms.
+Schritt verkleinern, zum Beispiel 0,02 mm; die Werte stehen dann mit drei Nachkommastellen da,
+wenn nötig. Die Rückmeldung des Plugins nennt dieselbe Anleitung mit den Werten des erzeugten
+Kamms. Die Zahlen stehen nur im Laser-Layout, nicht im 3D-Modell.
 
 ## Felder
 
 - **Breite / Tiefe / Höhe**: Innenmaße (wie boxes.py), oder mit *Maße sind Außenmaße* außen.
+  Rack, Pi-Rack und Gridfinity haben feste bzw. eigene Maße und blenden sie aus.
 - **Materialstärke**, **Fingerbreite** (0 = doppelte Stärke).
 - **Schnittbreite (Kerf)**: die Laserfuge. Nur das Laser-Layout wird um die halbe Fuge
   vergrößert (Außenkonturen größer, Löcher kleiner); das 3D-Modell bleibt maßhaltig.
@@ -117,9 +160,23 @@ mit den Werten des erzeugten Kamms.
   Sind sie gesetzt, ergeben sie Breite bzw. Tiefe (Fächer + Teiler).
 - **Teilerhöhe**: 0 = so hoch wie möglich (beim Schiebedeckel unterhalb der Schienen).
 - **Erzeugen**: 3D-Modell + Laser-Layout, nur 3D oder nur Layout.
-- **Plattenbreite**, **Abstand der Teile**: wie das Layout auf das Material verteilt wird.
+- **Plattenformat**: Vorlage für das Material, auf das das Layout verteilt wird: DIN A5 bis A1
+  (quer) oder 300 × 200, 400 × 300, 600 × 400, 600 × 300 mm. **Frei** blendet
+  **Plattenbreite** (und beim Export **Plattenhöhe**) zum Eintippen ein.
+- **Abstand der Teile**: Mindestabstand im Layout.
 - Schiebedeckel: **Spiel**, **Höhe untere Schiene**, **Griffloch im Deckel**.
 - Scharnier: **Stiftdurchmesser** (gebohrt mit +0,2 mm), **Deckelhöhe** (0 = automatisch), **Spiel**.
+- Stülpdeckel: **Deckelhöhe** (0 = automatisch, etwa ein Drittel der Box), **Spiel**.
+- Sockelplatte: **Überstand der Grundplatte**.
+- Kiste: **Griffe in den Seitenwänden**.
+- Winkel: **Seitenwände** (aus = nur Boden und Rückwand).
+- Schräge Box: **Eckhöhen** als Innenhöhen `vorne links, vorne rechts, hinten rechts, hinten links`,
+  z. B. `60, 60, 30, 30`.
+- Gehäuse: **Schraube** (M2.5 bis M5), **Schraubenlänge** (unter dem Kopf), **Befestigungslöcher im Boden**.
+- Rack: **Rack** 10″ oder 19″, **Höheneinheiten (HE)**, **Tiefe**.
+- Pi-Rack: **Board** (Pi 3/4/5 oder Pi Zero), **Etagen**, **Etagenabstand**.
+- Gridfinity: **Felder in der Breite / Tiefe** (je 42 mm), **Öffnung je Feld**, **Bodenplatte darunter**,
+  **Magnetlöcher (6 × 2 mm)**.
 
 Jeder Lauf ist ein Rückgängig-Schritt. Weitere Boxen landen automatisch rechts neben den
 vorhandenen; ist der Name schon vergeben, wird nummeriert (Box, Box 2, …).
@@ -141,11 +198,13 @@ verteilt. Das geht an zwei Stellen mit denselben Einstellungen:
 
 Gemeinsame Optionen:
 
-- **Ebenen / Farben**: alles auf einer Ebene (rot), oder Außenkonturen `OUTLINE` (rot) und
-  Innenkonturen `CUT` (blau), um innen zuerst zu schneiden.
+- **Ebenen / Farben**: alles auf einer Ebene (rot), oder Außenkonturen `OUTLINE` (rot),
+  Innenkonturen `CUT` (blau) und Markierungen wie die Kerftest-Zahlen `MARK` (grün), um innen
+  zuerst zu schneiden und Markierungen nur zu gravieren.
 - **Plattenrahmen mitschreiben**: auf eigener Ebene `FRAME` (grau), zum Ausrichten.
-- **Plattenbreite × Plattenhöhe**, **Randabstand**, **Abstand der Teile**, **Teile um 90° drehen
-  erlaubt** (aus bei Holz mit Maserrichtung) und welche **Laser-Layouts** (leer = alle).
+- **Plattenformat** (DIN A5 bis A1 oder gängige Lasergrößen, sonst **Frei** mit **Plattenbreite ×
+  Plattenhöhe**), **Randabstand**, **Abstand der Teile**, **Teile um 90° drehen erlaubt** (aus bei
+  Holz mit Maserrichtung) und welche **Laser-Layouts** (leer = alle).
 
 DXF ist R12 mit Linien, Bögen und Kreisen (liest praktisch jede Laser-Software), SVG in mm. Die
 Konturen sind schon kerf-kompensiert: in der Laser-Software keinen Ausgleich mehr einstellen.
@@ -156,7 +215,8 @@ Anschauen und Prüfen im Entwurf. Ein neuer Lauf mit demselben Namen ersetzt die
 
 Die Verteilung arbeitet mit den umschließenden Rechtecken der Teile (MaxRects, mehrere
 Sortierungen, die beste gewinnt). Was sich im Layout berührt, bleibt zusammen, etwa die Stäbe
-des Kerf-Messstreifens. Ein Teil, das nicht auf die Platte passt, wird mit Größe gemeldet.
+des Kerf-Messstreifens; offene Linien innerhalb eines Teils (Markierungen) bleiben bei ihm. Ein
+Teil, das nicht auf die Platte passt, wird mit Größe gemeldet.
 
 Einzelne Layouts lassen sich weiterhin direkt exportieren: Kontextmenü der Skizze oder
 `sketch.export_dxf` mit `{"sketch": "Box Laser-Layout", "path": "…"}`.
@@ -184,19 +244,23 @@ Voraussetzungen: Rust (das Wasm-Ziel installiert `rustup` aus `laser-box-src/rus
 for p in laser-box laser-box-en laser-box-export laser-box-export-en; do
   solidcraft-cli plugin check $p && solidcraft-cli plugin test $p --require-cases
 done
-(cd laser-box-src && cargo test --release)          # Kerf-Versatz, Nesting, DXF/SVG/ZIP
+(cd laser-box-src && cargo test --release)          # Kerf-Versatz, Nesting, Ausschnitte, DXF/SVG/ZIP
 ```
+
+Die Testfälle (`<paket>/tests/*.json`) decken jeden Typ, Ausschnitte samt Fehlermeldungen und die
+Plattenformate ab: 39 im deutschen, 22 im englischen Paket, 7 und 4 in den Export-Paketen.
 
 Zwei Cargo-Features wählen die Variante: `en` die Sprache (alle Texte stehen als
 `t!("deutsch", "english")` nebeneinander) und `exporter` das Export-Plugin (WIT-Welt
 `exporter-plugin` statt `command-plugin`). `gen_manifest.py all` schreibt alle vier `plugin.json`.
 
-`cargo run --bin plan -- dxf '{"plattenbreite":300,"format":"beide"}' a.json b.json` verteilt
+`cargo run --bin plan -- dxf '{"plattenformat":"a3","format":"beide"}' a.json b.json` verteilt
 Layouts (Antworten von `sketch.inspect` als `.json`, oder `.dxf`) auf Platten und schreibt die
 Exportdateien nach `sheets/`.
 
-`cargo run --bin plan -- box '{"typ":"offen","faecher_x":"40*3"}'` (in `laser-box-src`, englisch mit `--features en`) schreibt
-ein `solidcraft-cli run`-Skript (`script.json`) und das Layout (`layout.svg`), ganz ohne SolidCraft-GUI.
+`cargo run --bin plan -- box '{"typ":"gehaeuse","ausschnitte":"hinten luefter 40"}'` (in `laser-box-src`,
+englisch mit `--features en`) schreibt ein `solidcraft-cli run`-Skript (`script.json`) und das Layout
+(`layout.svg`), ganz ohne SolidCraft-GUI.
 
 Die CI baut und testet jeden Push. Ein Release entsteht so: Version in `gen_manifest.py` und
 `laser-box-src/Cargo.toml` erhöhen, `CHANGELOG.md` ergänzen, dann `git tag v<version> && git push --tags`.
@@ -210,10 +274,12 @@ Die CI baut und testet jeden Push. Ein Release entsteht so: Version in `gen_mani
 | `laser-box-export/`, `laser-box-export-en/` | die Export-Pakete: `plugin.json` und Testfälle |
 | `laser-box-src/src/i18n.rs` | Sprachumschaltung (`t!`), Zahlenformat und englische Antwort-Schlüssel |
 | `laser-box-src/src/geom.rs` | Konturen aus Linien und Bögen, Kerf-Versatz, SVG |
-| `laser-box-src/src/panel.rs` | Platten mit Zinkenkanten, Ecken, Löchern, Lage im Raum |
-| `laser-box-src/src/boxes.rs` | die Boxtypen, Fächer und der Kerftest |
+| `laser-box-src/src/panel.rs` | Platten mit Zinkenkanten, Ecken, Löchern, Lage im Raum und Wandrolle |
+| `laser-box-src/src/boxes.rs` | Grundtypen, Wände, Fächer, Kerftest und die Verteilung auf alle Typen |
+| `laser-box-src/src/extra.rs` | die weiteren Bauarten: Stülpdeckel, Sockel, Kiste, Trennschale, Einsatz, Winkel, Schräg, Gehäuse, Rack, Pi-Rack, Gridfinity |
+| `laser-box-src/src/cutouts.rs` | Ausschnitte: Syntax, Lüfter-/NEMA-Bohrbilder, Prüfung auf Rand und Kollision |
 | `laser-box-src/src/nest.rs` | Laser-Platten: Skizzen lesen, Kanten verketten, Teile gruppieren, auf Platten verteilen (MaxRects), DXF/SVG/ZIP schreiben |
-| `laser-box-src/src/plan.rs` | Formularwerte → SolidCraft-Befehle (Skizze, SVG-Import, Extrusion) |
+| `laser-box-src/src/plan.rs` | Formularwerte → SolidCraft-Befehle (Skizze, SVG-Import, Extrusion), Plattenformate |
 | `laser-box-src/src/lib.rs` | die Wasm-Komponenten (WIT `craft:plugin@0.2.0`): Befehle und Exporter |
 
 ## Lizenz

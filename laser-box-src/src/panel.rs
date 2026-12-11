@@ -210,6 +210,17 @@ impl Strip {
     }
 }
 
+/// Welche Wand der Box eine Platte ist (für Ausschnitte).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wall {
+    Bottom,
+    Top,
+    Front,
+    Back,
+    Left,
+    Right,
+}
+
 #[derive(Clone, Debug)]
 pub struct Panel {
     pub name: String,
@@ -225,6 +236,8 @@ pub struct Panel {
     pub place: Place,
     /// fertige Form statt Rechteck mit Kanten (z. B. Kerf-Prüfkamm)
     pub custom: Option<Shape>,
+    /// Wand der Box (für Ausschnitte); None bei Deckeln, Teilern, Schienen …
+    pub role: Option<Wall>,
 }
 
 impl Panel {
@@ -240,6 +253,7 @@ impl Panel {
             circles: vec![],
             place,
             custom: None,
+            role: None,
         }
     }
 

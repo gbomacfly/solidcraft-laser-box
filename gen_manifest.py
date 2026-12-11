@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.6.1"
+VERSION = "0.7.0"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"
@@ -29,6 +29,19 @@ def only(*types):
     return {"field": "typ", "in": list(types)} if len(types) > 1 else {"field": "typ", "eq": types[0]}
 
 
+SHEETS = [("a5", "DIN A5 (210 × 148)"), ("a4", "DIN A4 (297 × 210)"), ("a3", "DIN A3 (420 × 297)"),
+          ("a2", "DIN A2 (594 × 420)"), ("a1", "DIN A1 (841 × 594)"), ("300x200", "300 × 200"),
+          ("400x300", "400 × 300"), ("600x400", "600 × 400"), ("600x300", "600 × 300")]
+FREE = {"field": "plattenformat", "eq": "frei"}
+
+
+def sheet_format(section, default="frei"):
+    return {"type": "string", "title": T("Plattenformat", "Sheet size"), "default": default, "x-solidcraft-section": section,
+            "description": T("Vorlage oder frei; Maße in mm, quer", "A preset or free; sizes in mm, landscape"),
+            "oneOf": [{"const": "frei", "title": T("Frei (Maße eingeben)", "Free (enter the size)")}]
+                     + [{"const": c, "title": t} for c, t in SHEETS]}
+
+
 def sheet_props(with_name):
     S_SHEET = T("Platte", "Sheet")
     S_LAY = T("Layouts", "Layouts")
@@ -38,8 +51,9 @@ def sheet_props(with_name):
                          "description": T("„Laser“ ergibt die Skizzen „Laser Platte 1 …“; gleichnamige alte Platten werden ersetzt.",
                                           "\"Laser\" gives the sketches \"Laser sheet 1 …\"; old sheets of that name are replaced.")}
     props.update({
-        "plattenbreite": mm(T("Plattenbreite", "Sheet width"), 400, 20, 5000, S_SHEET),
-        "plattenhoehe": mm(T("Plattenhöhe", "Sheet height"), 300, 20, 5000, S_SHEET),
+        "plattenformat": sheet_format(S_SHEET),
+        "plattenbreite": mm(T("Plattenbreite", "Sheet width"), 400, 20, 5000, S_SHEET, when=FREE),
+        "plattenhoehe": mm(T("Plattenhöhe", "Sheet height"), 300, 20, 5000, S_SHEET, when=FREE),
         "rand": mm(T("Randabstand", "Edge margin"), 5, 0, 100, S_SHEET,
                    T("Freier Rand an allen vier Plattenkanten", "Free margin along all four sheet edges")),
         "abstand": mm(T("Abstand der Teile", "Gap between parts"), 3, 0, 50, S_SHEET,
@@ -154,13 +168,46 @@ def build():
     S_OUT = T("Ausgabe", "Output")
     help_url = f"https://github.com/{REPO}" + T("/blob/main/README.de.md#kerftest", "#kerf-test")
 
+    S_EXT = T("Bauart", "Design")
+    S_CUT = T("Ausschnitte", "Cutouts")
     types = [
         ("geschlossen", T("Geschlossene Box", "Closed box")),
         ("offen", T("Offene Box / Schublade", "Open box / drawer")),
         ("schiebedeckel", T("Box mit Schiebedeckel", "Box with sliding lid")),
         ("scharnier", T("Box mit Scharnierdeckel", "Box with hinged lid")),
+        ("stuelp", T("Box mit Stülpdeckel", "Box with slip-over lid")),
+        ("sockel", T("Box auf Sockelplatte", "Box on a base plate")),
+        ("kiste", T("Kiste mit Griffen", "Crate with handles")),
+        ("trennschale", T("Schale mit Trennwänden", "Tray with removable dividers")),
+        ("einsatz", T("Fach-Einsatz für Schubladen", "Drawer insert")),
+        ("winkel", T("Winkel / Buchstütze", "Corner / bookend")),
+        ("schraeg", T("Box mit schräger Oberkante", "Box with sloped top")),
+        ("gehaeuse", T("Elektronikgehäuse (verschraubt)", "Electronics enclosure (screwed)")),
+        ("rack", T("Rack-Gehäuse 10″ / 19″", "Rack enclosure 10″ / 19″")),
+        ("pirack", T("Rack für Raspberry Pi & Co.", "Rack for Raspberry Pi & co.")),
+        ("gridfinity", T("Gridfinity-Grundplatte", "Gridfinity base plate")),
         ("kerftest", T("Kerftest (Prüfkamm + Messstreifen)", "Kerf test (test comb + measuring strip)")),
     ]
+    WALLED = ["geschlossen", "offen", "schiebedeckel", "scharnier", "stuelp", "sockel", "kiste", "trennschale", "winkel", "schraeg", "gehaeuse", "rack"]
+    DIVX = ["geschlossen", "offen", "schiebedeckel", "scharnier", "stuelp", "sockel", "kiste", "einsatz", "winkel", "schraeg", "gehaeuse", "rack"]
+    DIVY = [k for k in DIVX if k != "winkel"] + ["trennschale"]
+    NO_SIZE = ["kerftest", "rack", "pirack", "gridfinity"]
+
+    def integer(title, default, minimum, maximum, section, desc=None, when=None):
+        d = {"type": "integer", "title": title, "default": default, "minimum": minimum, "maximum": maximum,
+             "x-solidcraft-section": section, "description": desc, "x-solidcraft-visible-when": when}
+        return {k: v for k, v in d.items() if v is not None}
+
+    def flag(title, default, section, desc, when):
+        d = {"type": "boolean", "title": title, "default": default, "x-solidcraft-section": section, "description": desc, "x-solidcraft-visible-when": when}
+        return {k: v for k, v in d.items() if v is not None}
+
+    def choice(title, default, section, options, when):
+        return {"type": "string", "title": title, "default": default, "x-solidcraft-section": section,
+                "oneOf": [{"const": c, "title": t} for c, t in options], "x-solidcraft-visible-when": when}
+
+    def notin(*types):
+        return {"not": {"field": "typ", "in": list(types)}}
 
     props = {
         "typ": {"type": "string", "title": T("Was bauen?", "What to build?"), "default": "geschlossen",
@@ -168,18 +215,28 @@ def build():
         "name": {"type": "string", "title": "Name", "default": "Box", "maxLength": 40,
                  "description": T("Vorsilbe für Körper und Skizzen; ist sie schon vergeben, wird nummeriert.",
                                   "Prefix for bodies and sketches; numbered when already taken."),
-                 "x-solidcraft-defaults": [{"when": only("kerftest"), "value": T("Kerftest", "Kerf test")}]},
-        "breite": mm(T("Breite (X)", "Width (X)"), 100, 6, 2000, S_DIM, when=BOX),
-        "tiefe": mm(T("Tiefe (Y)", "Depth (Y)"), 80, 6, 2000, S_DIM, when=BOX),
-        "hoehe": mm(T("Höhe (Z)", "Height (Z)"), 60, 6, 2000, S_DIM, when=BOX),
-        "aussenmasse": {"type": "boolean", "title": T("Maße sind Außenmaße", "Sizes are outer sizes"), "default": False,
-                        "x-solidcraft-section": S_DIM,
-                        "description": T("Aus: Breite, Tiefe und Höhe sind der nutzbare Innenraum (wie boxes.py).",
-                                         "Off: width, depth and height are the usable inside (as in boxes.py)."),
-                        "x-solidcraft-visible-when": BOX},
+                 "x-solidcraft-defaults": [
+                     {"when": only("kerftest"), "value": T("Kerftest", "Kerf test")},
+                     {"when": only("gridfinity"), "value": "Gridfinity"},
+                     {"when": only("rack"), "value": "Rack"},
+                     {"when": only("pirack"), "value": T("SBC-Rack", "SBC rack")},
+                     {"when": only("einsatz"), "value": T("Einsatz", "Insert")},
+                     {"when": only("gehaeuse"), "value": T("Gehäuse", "Enclosure")}]},
+        "breite": mm(T("Breite (X)", "Width (X)"), 100, 6, 2000, S_DIM, when=notin(*NO_SIZE)),
+        "tiefe": mm(T("Tiefe (Y)", "Depth (Y)"), 80, 6, 2000, S_DIM, when=notin("kerftest", "pirack", "gridfinity")),
+        "hoehe": mm(T("Höhe (Z)", "Height (Z)"), 60, 6, 2000, S_DIM, when=notin(*NO_SIZE, "schraeg")),
+        "eckhoehen": {"type": "string", "title": T("Eckhöhen", "Corner heights"), "default": "60, 60, 30, 30", "maxLength": 80,
+                      "x-solidcraft-section": S_DIM,
+                      "description": T("Innenhöhen in mm: vorne links, vorne rechts, hinten rechts, hinten links",
+                                       "Inner heights in mm: front left, front right, back right, back left"),
+                      "x-solidcraft-visible-when": only("schraeg")},
+        "aussenmasse": flag(T("Maße sind Außenmaße", "Sizes are outer sizes"), False, S_DIM,
+                            T("Aus: Breite, Tiefe und Höhe sind der nutzbare Innenraum (wie boxes.py).",
+                              "Off: width, depth and height are the usable inside (as in boxes.py)."),
+                            notin(*NO_SIZE, "einsatz")),
         "staerke": mm(T("Materialstärke", "Material thickness"), 3, 0.5, 20, S_MAT),
         "fingerbreite": mm(T("Fingerbreite", "Finger width"), 0, 0, 200, S_MAT,
-                           T("0 = doppelte Materialstärke", "0 = twice the material thickness"), BOX),
+                           T("0 = doppelte Materialstärke", "0 = twice the material thickness"), notin("kerftest", "gridfinity")),
         "kerf": mm(T("Schnittbreite (Kerf)", "Kerf (cut width)"), 0.2, 0, 1, S_MAT,
                    T("Breite der Laserfuge; mit dem Kerftest ermitteln. Nur das Laser-Layout wird um die halbe Fuge vergrößert, das 3D-Modell bleibt maßhaltig.",
                      "Width of the laser cut; find it with the kerf test. Only the laser layout grows by half of it, the 3D model keeps its exact size."), BOX),
@@ -187,48 +244,80 @@ def build():
                       "maxLength": 200, "x-solidcraft-section": S_DIV,
                       "description": T("Fachbreiten in mm, z. B. 40*3 oder 30:50:30. Leer = keine Teiler. Ersetzt die Breite.",
                                        "Compartment widths in mm, e.g. 40*3 or 30:50:30. Empty = no dividers. Replaces the width."),
-                      "x-solidcraft-visible-when": BOX},
+                      "x-solidcraft-visible-when": only(*DIVX),
+                      "x-solidcraft-defaults": [{"when": only("einsatz"), "value": "40*3"}]},
         "faecher_y": {"type": "string", "title": T("Fächer in der Tiefe", "Compartments across the depth"), "default": "",
                       "maxLength": 200, "x-solidcraft-section": S_DIV,
-                      "description": T("Fachtiefen in mm, z. B. 25*4. Leer = keine Teiler. Ersetzt die Tiefe.",
-                                       "Compartment depths in mm, e.g. 25*4. Empty = no dividers. Replaces the depth."),
-                      "x-solidcraft-visible-when": BOX},
+                      "description": T("Fachtiefen in mm, z. B. 25*4. Leer = keine Teiler. Ersetzt die Tiefe. Bei der Schale mit Trennwänden: die Abstände der Trennwände.",
+                                       "Compartment depths in mm, e.g. 25*4. Empty = no dividers. Replaces the depth. For the tray with dividers: the divider spacing."),
+                      "x-solidcraft-visible-when": only(*DIVY),
+                      "x-solidcraft-defaults": [{"when": only("einsatz"), "value": "30*2"}, {"when": only("trennschale"), "value": "30*3"}]},
         "teilerhoehe": mm(T("Teilerhöhe", "Divider height"), 0, 0, 2000, S_DIV,
-                          T("0 = so hoch wie möglich", "0 = as high as possible"), BOX),
+                          T("0 = so hoch wie möglich", "0 = as high as possible"), only(*DIVX)),
         "griffloch": {"type": "boolean", "title": T("Griffloch", "Grip hole"), "default": False, "x-solidcraft-section": S_LID,
                       "description": T("Offene Box: in der Vorderwand. Schiebedeckel: im Deckel.",
                                        "Open box: in the front wall. Sliding lid: in the lid."),
                       "x-solidcraft-visible-when": only("offen", "schiebedeckel"),
                       "x-solidcraft-defaults": [{"when": only("schiebedeckel"), "value": True}]},
         "spiel": mm(T("Spiel", "Clearance"), 0.5, 0, 3, S_LID,
-                    T("Luft zwischen Deckel und Schienen bzw. Box", "Play between the lid and the rails or the box"),
-                    only("schiebedeckel", "scharnier")),
+                    T("Luft zwischen Deckel und Box, Schienen oder Trennwand", "Play between the lid and the box, the rails or a divider"),
+                    only("schiebedeckel", "scharnier", "stuelp", "trennschale")),
         "schienenhoehe": mm(T("Höhe untere Schiene", "Lower rail height"), 0, 0, 100, S_LID,
                             T("0 = doppelte Materialstärke", "0 = twice the material thickness"), only("schiebedeckel")),
         "stift": mm(T("Stiftdurchmesser", "Pin diameter"), 3, 1, 20, S_LID,
                     T("Rundstab, Filament, Schraube; gebohrt wird mit +0,2 mm", "Dowel, filament, screw; the hole is +0.2 mm"),
                     only("scharnier")),
         "deckelhoehe": mm(T("Deckelhöhe", "Lid height"), 0, 0, 500, S_LID,
-                          T("Gesamthöhe des Deckels; 0 = automatisch (mind. 15 mm)", "Total height of the lid; 0 = automatic (at least 15 mm)"),
-                          only("scharnier")),
+                          T("Gesamthöhe des Deckels; 0 = automatisch", "Total height of the lid; 0 = automatic"),
+                          only("scharnier", "stuelp")),
+        "ueberstand": mm(T("Überstand der Grundplatte", "Base plate overhang"), 10, 0, 200, S_EXT,
+                         T("So weit steht die Grundplatte rundum über", "How far the base plate sticks out all round"), only("sockel")),
+        "griffe": flag(T("Griffe in den Seitenwänden", "Handles in the side walls"), True, S_EXT, None, only("kiste")),
+        "seitenwaende": flag(T("Seitenwände", "Side walls"), True, S_EXT,
+                             T("Aus: nur Boden und Rückwand", "Off: only the bottom and back wall"), only("winkel")),
+        "rackbreite": choice(T("Rack", "Rack"), "19", S_EXT, [("19", "19″"), ("10", "10″")], only("rack")),
+        "einheiten": integer(T("Höheneinheiten (HE)", "Rack units (U)"), 1, 1, 12, S_EXT, None, only("rack")),
+        "board": choice("Board", "pi", S_EXT, [("pi", T("Raspberry Pi 3/4/5 (85 × 56)", "Raspberry Pi 3/4/5 (85 × 56)")),
+                                                ("pizero", T("Raspberry Pi Zero (65 × 30)", "Raspberry Pi Zero (65 × 30)"))], only("pirack")),
+        "etagen": integer(T("Etagen", "Levels"), 3, 1, 12, S_EXT, None, only("pirack")),
+        "etagenabstand": mm(T("Etagenabstand", "Level spacing"), 30, 18, 200, S_EXT,
+                            T("Von Etage zu Etage; Platz für Board, Abstandshalter und Kühlkörper", "Level to level; room for the board, standoffs and heat sink"), only("pirack")),
+        "schraube": choice(T("Schraube", "Screw"), "m3", S_EXT, [("m2.5", "M2.5"), ("m3", "M3"), ("m4", "M4"), ("m5", "M5")], only("gehaeuse")),
+        "schraubenlaenge": mm(T("Schraubenlänge", "Screw length"), 12, 6, 60, S_EXT,
+                              T("Länge unter dem Kopf; die Mutter sitzt in einem T-Schlitz der Wand", "Length under the head; the nut sits in a T-slot of the wall"), only("gehaeuse")),
+        "befestigung": flag(T("Befestigungslöcher im Boden", "Mounting holes in the bottom"), False, S_EXT, None, only("gehaeuse")),
+        "raster_x": integer(T("Felder in der Breite", "Cells across"), 3, 1, 20, S_EXT, T("je 42 mm", "42 mm each"), only("gridfinity")),
+        "raster_y": integer(T("Felder in der Tiefe", "Cells deep"), 2, 1, 20, S_EXT, T("je 42 mm", "42 mm each"), only("gridfinity")),
+        "oeffnung": mm(T("Öffnung je Feld", "Opening per cell"), 38, 30, 41, S_EXT,
+                       T("Quadratische Öffnung für die Füße der Bins", "Square opening for the feet of the bins"), only("gridfinity")),
+        "bodenplatte": flag(T("Bodenplatte darunter", "Base plate underneath"), True, S_EXT, None, only("gridfinity")),
+        "magnete": flag(T("Magnetlöcher (6 × 2 mm)", "Magnet holes (6 × 2 mm)"), False, S_EXT,
+                        T("Vier Löcher je Feld in der Bodenplatte", "Four holes per cell in the base plate"), only("gridfinity")),
         "kerf_von": mm(T("Kerf von", "Kerf from"), 0.0, 0, 1, S_KERF,
-                       T("Kerf-Wert von Schlitz 1 (1 Loch darunter)", "Kerf value of slot 1 (1 hole below it)"), only("kerftest")),
+                       T("Kerf-Wert des ersten Schlitzes (links)", "Kerf value of the first slot (left)"), only("kerftest")),
         "kerf_bis": mm(T("Kerf bis", "Kerf to"), 0.3, 0, 1, S_KERF,
-                       T("Kerf-Wert des letzten Schlitzes (meiste Löcher)", "Kerf value of the last slot (most holes)"), only("kerftest")),
+                       T("Kerf-Wert des letzten Schlitzes (rechts)", "Kerf value of the last slot (right)"), only("kerftest")),
         "kerf_schritt": mm(T("Schritt", "Step"), 0.05, 0.005, 1, S_KERF,
-                           T("Kerf-Unterschied von Schlitz zu Schlitz; jedes Loch mehr = ein Schritt mehr. 2 bis 12 Schlitze",
-                             "Kerf difference from slot to slot; each extra hole = one more step. 2 to 12 slots"), only("kerftest")),
+                           T("Kerf-Unterschied von Schlitz zu Schlitz; 2 bis 12 Schlitze", "Kerf difference from slot to slot; 2 to 12 slots"), only("kerftest")),
         "messstreifen": {"type": "boolean", "title": T("Messstreifen (10 × 5 mm)", "Measuring strip (10 × 5 mm)"), "default": True,
                          "x-solidcraft-section": S_KERF,
                          "description": T("Stäbe zusammenschieben, Länge L messen: Kerf = (50 − L) / 10",
                                           "Push the bars together, measure the length L: kerf = (50 − L) / 10"),
                          "x-solidcraft-visible-when": only("kerftest")},
+        "ausschnitte": {"type": "string", "title": T("Ausschnitte", "Cutouts"), "default": "", "maxLength": 500,
+                        "x-solidcraft-section": S_CUT,
+                        "description": T("Mehrere mit ; trennen. Wand: vorne, hinten, links, rechts, deckel, boden. Art: rund Ø, rechteck BxH, luefter 25–140, nema 17/23. "
+                                         "Optional @ x,y = Versatz von der Wandmitte, von außen gesehen. Beispiel: hinten luefter 80; vorne rund 12 @ -30,0",
+                                         "Separate several with ;. Wall: front, back, left, right, top, bottom. Kind: round Ø, rect WxH, fan 25–140, nema 17/23. "
+                                         "Optional @ x,y = offset from the wall centre, seen from outside. Example: back fan 80; front round 12 @ -30,0"),
+                        "x-solidcraft-visible-when": only(*WALLED)},
         "ausgabe": {"type": "string", "title": T("Erzeugen", "Create"), "default": "beides", "x-solidcraft-section": S_OUT, "oneOf": [
             {"const": "beides", "title": T("3D-Modell + Laser-Layout", "3D model + laser layout")},
             {"const": "3d", "title": T("Nur 3D-Modell", "3D model only")},
             {"const": "laser", "title": T("Nur Laser-Layout", "Laser layout only")}]},
-        "plattenbreite": mm(T("Plattenbreite", "Sheet width"), 400, 20, 5000, S_OUT,
-                            T("Breite des Materials, auf das das Layout verteilt wird", "Width of the sheet the layout is laid out on")),
+        "plattenformat": sheet_format(S_OUT),
+        "plattenbreite": dict(mm(T("Plattenbreite", "Sheet width"), 400, 20, 5000, S_OUT,
+                            T("Breite des Materials, auf das das Layout verteilt wird", "Width of the sheet the layout is laid out on")), rt_when=FREE),
         "abstand": mm(T("Abstand der Teile", "Gap between parts"), 3, 0, 50, S_OUT),
     }
     for key in ("kerf", "kerf_von", "kerf_bis", "kerf_schritt", "messstreifen"):
@@ -243,20 +332,40 @@ def build():
                            "The lid slides between glued-in rails and pulls out to the front."),
         "scharnier": T("Stülpdeckel mit Wangen außen, drehbar auf einem Stift hinter der Rückwand. Öffnet bis über 100°.",
                        "Overlapping lid with cheeks outside, turning on a pin behind the back wall. Opens beyond 100°."),
+        "stuelp": T("Offener Unterteil und ein etwas größerer, kopfstehender Deckel-Kasten, der darübergestülpt wird.",
+                    "An open bottom part and a slightly larger, upside-down lid box that slips over it."),
+        "sockel": T("Geschlossene Box auf einer überstehenden Grundplatte; die Wände stehen mit Zapfen in Schlitzen.",
+                    "Closed box on an overhanging base plate; the walls stand in slots with tabs."),
+        "kiste": T("Offene Kiste mit Griffen in den Seitenwänden.", "Open crate with handles in the side walls."),
+        "trennschale": T("Offene Schale; die Trennwände stecken von oben in Kerben der Seitenwände und lassen sich herausnehmen.",
+                         "Open tray; the dividers drop into notches in the side walls from above and can be taken out."),
+        "einsatz": T("Nur das Fachgitter ohne Boden und Außenwände, für vorhandene Schubladen. Breite und Tiefe = Innenmaß der Schublade.",
+                     "Only the compartment grid without floor or outer walls, for existing drawers. Width and depth = the drawer's inner size."),
+        "winkel": T("Boden und Rückwand, wahlweise mit Seitenwänden: Buchstütze, Regalecke oder Winkel für Spannvorrichtungen.",
+                    "Bottom and back wall, optionally with side walls: bookend, shelf corner or square for jigs."),
+        "schraeg": T("Offene Box mit unterschiedlich hohen Ecken, z. B. für Stifte oder als Ablage.",
+                     "Open box with corners of different heights, e.g. for pens or as a tray."),
+        "gehaeuse": T("Gehäuse mit aufgeschraubtem Deckel: Muttern sitzen in T-Schlitzen der Wände, die Schrauben gehen durch den Deckel.",
+                      "Enclosure with a screwed-on lid: nuts sit in T-slots of the walls, the screws go through the lid."),
+        "rack": T("Gehäuse für 10″- oder 19″-Racks: Frontplatte mit Rack-Ohren und Langlöchern, das Gehäuse dahinter passt zwischen die Schienen.",
+                  "Enclosure for 10″ or 19″ racks: a front panel with rack ears and slots; the housing behind it fits between the rails."),
+        "pirack": T("Offenes Rack mit Etagen für Einplatinencomputer; jede Etage hat das Lochbild des Boards.",
+                    "Open rack with levels for single-board computers; each level has the board's hole pattern."),
+        "gridfinity": T("Gridfinity-Grundplatte (42-mm-Raster) aus Holz für 3D-gedruckte Bins: Rasterplatte mit Öffnungen, darunter eine Bodenplatte.",
+                        "Gridfinity base plate (42 mm grid) in wood for 3D-printed bins: a grid plate with openings and a base plate below."),
         "kerftest": T(
-            "Ermittelt die Schnittbreite (Kerf) deines Lasers. So gehst du vor: Materialstärke messen und eintragen, "
-            "das Laser-Layout ohne Kerf-Ausgleich in der Laser-Software schneiden. Der Prüfkamm hat oben Schlitze, "
-            "jeder für einen anderen Kerf-Wert gezeichnet. Die kleinen Löcher darunter sind nur die Nummer des Schlitzes: "
-            "1 Loch = Schlitz 1 = „Kerf von“, jedes weitere Loch = ein „Schritt“ mehr (Standard: 1 Loch 0,00 mm, 2 Löcher 0,05 mm … 7 Löcher 0,30 mm). "
-            "Ein Reststück desselben Materials in die Schlitze stecken: Der Schlitz, in dem es mit leichtem Druck fest sitzt und nicht wackelt, "
-            "nennt deinen Kerf. Messstreifen zur Gegenprobe: die 10 Stäbe dicht aneinanderlegen, Länge L messen, Kerf = (50 − L) / 10. "
-            "Den Wert dann bei den Boxen unter „Schnittbreite (Kerf)“ eintragen.",
-            "Finds the kerf (cut width) of your laser. How to: measure the material thickness and enter it, then cut the laser layout "
-            "with kerf compensation in the laser software turned off. The test comb has slots along its top, each drawn for a different kerf value. "
-            "The small holes below are only the slot's number: 1 hole = slot 1 = \"Kerf from\", each extra hole = one \"Step\" more "
-            "(default: 1 hole 0.00 mm, 2 holes 0.05 mm … 7 holes 0.30 mm). Push an offcut of the same material into the slots: "
-            "the slot where it holds with light pressure and does not wobble gives your kerf. Measuring strip as a cross-check: "
-            "push the 10 bars together, measure the length L, kerf = (50 − L) / 10. Then enter the value in the boxes' \"Kerf (cut width)\" field."),
+            "Ermittelt die Schnittbreite (Kerf) deines Lasers. Materialstärke messen und eintragen, das Laser-Layout ohne Kerf-Ausgleich "
+            "in der Laser-Software schneiden. Der Prüfkamm hat oben Schlitze, jeder für einen anderen Kerf-Wert gezeichnet; darunter steht "
+            "jeweils der Wert, genau so, wie du ihn später im Feld „Schnittbreite (Kerf)“ einträgst. Die Zahlen sind Markierungslinien zum "
+            "Gravieren oder Ritzen. Ein Reststück desselben Materials in die Schlitze stecken: Der Wert unter dem Schlitz, in dem es mit "
+            "leichtem Druck fest sitzt und nicht wackelt, ist dein Kerf. Messstreifen zur Gegenprobe: die 10 Stäbe dicht aneinanderlegen, "
+            "Länge L messen, Kerf = (50 − L) / 10.",
+            "Finds the kerf (cut width) of your laser. Measure the material thickness and enter it, then cut the laser layout with kerf "
+            "compensation in the laser software turned off. The test comb has slots along its top, each drawn for a different kerf value; "
+            "below each stands its value, exactly as you later enter it in the \"Kerf (cut width)\" field. The numbers are marking lines to "
+            "engrave or score. Push an offcut of the same material into the slots: the value under the slot where it holds with light "
+            "pressure and does not wobble is your kerf. Measuring strip as a cross-check: push the 10 bars together, measure the length L, "
+            "kerf = (50 − L) / 10."),
     }
 
     def matches(cond, t):
@@ -268,10 +377,12 @@ def build():
             return t == cond["eq"]
         if "in" in cond:
             return t in cond["in"]
+        if "all" in cond:
+            return all(matches(c, t) for c in cond["all"])
         raise ValueError(cond)
 
     sections = {k: p.get("x-solidcraft-section") for k, p in props.items()}
-    defs = {k: {kk: vv for kk, vv in p.items() if kk not in ("x-solidcraft-visible-when", "x-solidcraft-defaults", "x-solidcraft-section")}
+    defs = {k: {kk: vv for kk, vv in p.items() if kk not in ("x-solidcraft-visible-when", "x-solidcraft-defaults", "x-solidcraft-section", "rt_when")}
             for k, p in props.items() if k != "typ"}
 
     def type_entry(t, title):
@@ -286,6 +397,8 @@ def build():
                     break
             if sections.get(key):
                 f["x-solidcraft-section"] = sections[key]
+            if p.get("rt_when"):
+                f["x-solidcraft-visible-when"] = p["rt_when"]
             fields[key] = f
         first_sections(fields)
         return {

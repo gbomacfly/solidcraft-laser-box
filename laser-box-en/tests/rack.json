@@ -1,0 +1,1 @@
+{"entry": "rack", "params": {"tiefe": 150}, "expect": {"reply": {"result": {"part_count": 6, "rack": {"inch": 19}}}}}

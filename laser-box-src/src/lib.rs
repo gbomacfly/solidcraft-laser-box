@@ -4,6 +4,8 @@
 pub mod i18n;
 pub mod boxes;
 pub mod geom;
+pub mod cutouts;
+pub mod extra;
 pub mod nest;
 pub mod panel;
 pub mod plan;

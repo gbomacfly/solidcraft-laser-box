@@ -12,6 +12,17 @@ pub enum Kind {
     Sliding,
     Hinge,
     KerfTest,
+    TwoPiece,
+    Based,
+    Crate,
+    DividerTray,
+    Insert,
+    Half,
+    Uneven,
+    Enclosure,
+    Rack,
+    SbcRack,
+    Gridfinity,
 }
 
 #[derive(Clone, Debug)]
@@ -35,6 +46,32 @@ pub struct Params {
     pub kerf_to: f64,
     pub kerf_step: f64,
     pub strip: bool,
+    /// Sockel: Überstand der Grundplatte
+    pub overhang: f64,
+    /// Kiste: Griffe in den Seitenwänden
+    pub handles: bool,
+    /// Winkel: Seitenwände
+    pub sides: bool,
+    /// schräge Box: Eckhöhen vorne links, vorne rechts, hinten rechts, hinten links
+    pub corner_h: Option<[f64; 4]>,
+    /// Rack: 19″ (sonst 10″) und Höheneinheiten
+    pub rack19: bool,
+    pub units: u32,
+    /// SBC-Rack: Board, Etagen, Etagenabstand
+    pub board: String,
+    pub levels: u32,
+    pub level_pitch: f64,
+    /// Gehäuse: Schraube (m2.5, m3, m4), Schraubenlänge, Befestigungslöcher im Boden
+    pub screw: String,
+    pub screw_len: f64,
+    pub mount_holes: bool,
+    /// Gridfinity: Raster, Öffnung, Bodenplatte, Magnetlöcher
+    pub grid: (u32, u32),
+    pub opening: f64,
+    pub base_plate: bool,
+    pub magnets: bool,
+    /// Ausschnitte in den Wänden
+    pub cutouts: Vec<crate::cutouts::Cutout>,
 }
 
 pub struct Built {
@@ -68,42 +105,86 @@ pub fn parse_sections(s: &str) -> Result<Vec<f64>, String> {
     Ok(out)
 }
 
-struct BoxCfg {
-    x: f64,
-    y: f64,
-    h: f64,
-    t: f64,
-    f: f64,
-    bottom: bool,
-    top: bool,
-    front: bool,
-    back: bool,
-    left: bool,
-    right: bool,
+pub(crate) struct BoxCfg {
+    pub x: f64,
+    pub y: f64,
+    pub h: f64,
+    pub t: f64,
+    pub f: f64,
+    pub bottom: bool,
+    pub top: bool,
+    pub front: bool,
+    pub back: bool,
+    pub left: bool,
+    pub right: bool,
     /// Innenhöhe der Vorderwand (< h für den Schiebedeckel)
-    front_h: f64,
+    pub front_h: f64,
     /// z-Bereiche, in denen die Kante Rückwand–Seitenwand ganz der Seitenwand gehört
-    back_forced: Vec<(f64, f64)>,
-    names: [&'static str; 6], // Boden, Deckel, Vorne, Hinten, Links, Rechts
+    pub back_forced: Vec<(f64, f64)>,
+    pub names: [&'static str; 6], // Boden, Deckel, Vorne, Hinten, Links, Rechts
+    /// Höhen der senkrechten Kanten (vorne links, vorne rechts, hinten rechts, hinten links), sonst h
+    pub corner_h: Option<[f64; 4]>,
 }
 
-struct Walls {
-    bottom: Option<Panel>,
-    top: Option<Panel>,
-    front: Option<Panel>,
-    back: Option<Panel>,
-    left: Option<Panel>,
-    right: Option<Panel>,
-}
-
-impl Walls {
-    fn into_vec(self) -> Vec<Panel> {
-        [self.bottom, self.top, self.front, self.back, self.left, self.right].into_iter().flatten().collect()
+impl BoxCfg {
+    /// Ein Kasten mit allen Wänden außer den genannten Abweichungen.
+    pub fn new(x: f64, y: f64, h: f64, t: f64, f: f64, names: [&'static str; 6]) -> BoxCfg {
+        BoxCfg {
+            x, y, h, t, f,
+            bottom: true, top: true, front: true, back: true, left: true, right: true,
+            front_h: h, back_forced: vec![], names, corner_h: None,
+        }
     }
 }
 
+pub(crate) struct Walls {
+    pub bottom: Option<Panel>,
+    pub top: Option<Panel>,
+    pub front: Option<Panel>,
+    pub back: Option<Panel>,
+    pub left: Option<Panel>,
+    pub right: Option<Panel>,
+}
+
+impl Walls {
+    pub fn into_vec(self) -> Vec<Panel> {
+        [self.bottom, self.top, self.front, self.back, self.left, self.right].into_iter().flatten().collect()
+    }
+    /// Die Platten als Wände der Box kennzeichnen (Ziel für Ausschnitte).
+    pub fn mark(&mut self) {
+        use crate::panel::Wall;
+        for (pn, r) in [
+            (&mut self.bottom, Wall::Bottom),
+            (&mut self.top, Wall::Top),
+            (&mut self.front, Wall::Front),
+            (&mut self.back, Wall::Back),
+            (&mut self.left, Wall::Left),
+            (&mut self.right, Wall::Right),
+        ] {
+            if let Some(p) = pn.as_mut() {
+                p.role = Some(r);
+            }
+        }
+    }
+    pub fn none() -> Walls {
+        Walls { bottom: None, top: None, front: None, back: None, left: None, right: None }
+    }
+}
+
+/// Strip-Kante auf die volle Länge `total` auffüllen (oben bündig weiter).
+fn fill_up(e: Edge, total: f64) -> Edge {
+    let rest = total - e.len();
+    if rest > 1e-9 { e.then(Edge::plain(rest, 0.0)) } else { e }
+}
+
+/// Wie fill_up, aber für abwärts laufende Kanten: der bündige Teil kommt zuerst.
+fn fill_down(e: Edge, total: f64) -> Edge {
+    let rest = total - e.len();
+    if rest > 1e-9 { Edge::plain(rest, 0.0).then(e) } else { e }
+}
+
 /// Grundkasten im lokalen System: Innenraum [0,x]×[0,y]×[0,h], Wände außen herum.
-fn walls(c: &BoxCfg) -> Walls {
+pub(crate) fn walls(c: &BoxCfg) -> Walls {
     let (x, y, h, t, f) = (c.x, c.y, c.h, c.t, c.f);
     let hf = if c.front { c.front_h } else { h };
     let st = |len: f64| Strip::new(len, f, &[]);
@@ -111,20 +192,21 @@ fn walls(c: &BoxCfg) -> Walls {
     let (s_bf, s_bb, s_bl, s_br) = (st(x), st(x), st(y), st(y));
     let (s_tf, s_tb, s_tl, s_tr) = (st(x), st(x), st(y), st(y));
     // senkrechte Kanten: A = Vorder-/Rückwand
-    let s_fl = st(hf);
-    let s_fr = st(hf);
+    let ch = c.corner_h.unwrap_or([hf, hf, h, h]);
+    let s_fl = st(ch[0]);
+    let s_fr = st(ch[1]);
     let forced: Vec<(f64, f64, bool)> = c.back_forced.iter().map(|&(a, b)| (a, b, false)).collect();
-    let s_kl = Strip::new(h, f, &forced);
-    let s_kr = Strip::new(h, f, &forced);
+    let s_kl = if c.corner_h.is_some() { st(ch[3]) } else { Strip::new(h, f, &forced) };
+    let s_kr = if c.corner_h.is_some() { st(ch[2]) } else { Strip::new(h, f, &forced) };
     let full_front = (hf - h).abs() < 1e-9;
     let pl = Edge::plain;
 
     let mk_fb = |name: &str, o, w, s_b: &Strip, s_t: &Strip, s_r: &Strip, s_l: &Strip, hh: f64, full: bool| {
         let mut pn = Panel::new(name, x, hh, t, Place { o, u: X, v: Z, w });
         pn.edges[0] = if c.bottom { s_b.edge(true, false, t) } else { pl(x, 0.0) };
-        pn.edges[1] = if c.right { s_r.edge(true, false, t) } else { pl(hh, 0.0) };
+        pn.edges[1] = if c.right { fill_up(s_r.edge(true, false, t), hh) } else { pl(hh, 0.0) };
         pn.edges[2] = if c.top && full { s_t.edge(true, true, t) } else { pl(x, 0.0) };
-        pn.edges[3] = if c.left { s_l.edge(true, true, t) } else { pl(hh, 0.0) };
+        pn.edges[3] = if c.left { fill_down(s_l.edge(true, true, t), hh) } else { pl(hh, 0.0) };
         pn.corners[0].fill = c.bottom && c.left;
         pn.corners[1].fill = c.bottom && c.right;
         pn.corners[2].fill = c.top && c.right && full;
@@ -137,10 +219,13 @@ fn walls(c: &BoxCfg) -> Walls {
     let mk_side = |name: &str, o, w, s_b: &Strip, s_t: &Strip, s_k: &Strip, s_f: &Strip| {
         let mut pn = Panel::new(name, y, h, t, Place { o, u: Y, v: Z, w });
         pn.edges[0] = if c.bottom { s_b.edge(true, false, t) } else { pl(y, 0.0) };
-        pn.edges[1] = if c.back { s_k.edge(false, false, t) } else { pl(h, 0.0) };
+        pn.edges[1] = if c.back { fill_up(s_k.edge(false, false, t), h) } else { pl(h, 0.0) };
         pn.edges[2] = if c.top { s_t.edge(true, true, t) } else { pl(y, 0.0) };
         pn.edges[3] = if c.front {
-            let upper = if h - hf > 1e-9 { pl(h - hf, t) } else { Edge::default() };
+            let lf: f64 = s_f.segs.iter().map(|s| s.0).sum();
+            // über einer niedrigeren Vorderwand (Schiebedeckel) deckt die Seitenwand die Ecke ab
+            let n_up = if c.corner_h.is_some() { 0.0 } else { t };
+            let upper = if h - lf > 1e-9 { pl(h - lf, n_up) } else { Edge::default() };
             upper.then(s_f.edge(false, true, t))
         } else {
             pl(h, 0.0)
@@ -164,7 +249,7 @@ fn walls(c: &BoxCfg) -> Walls {
 }
 
 /// Positionen (Innenkoordinate der Unterkante) der Teiler aus Fachmaßen.
-fn divider_positions(sec: &[f64], t: f64) -> Vec<f64> {
+pub(crate) fn divider_positions(sec: &[f64], t: f64) -> Vec<f64> {
     let mut out = Vec::new();
     let mut pos = 0.0;
     for (i, s) in sec.iter().enumerate() {
@@ -231,7 +316,7 @@ fn divider_top(len: f64, cross: &[f64], t: f64, depth: f64) -> Edge {
 }
 
 /// Teiler einbauen: Teilerplatten erzeugen und Löcher in Boden und Wände schneiden.
-fn add_dividers(w: &mut Walls, x: f64, y: f64, hd: f64, t: f64, f: f64, xs: &[f64], ys: &[f64], out: &mut Vec<Panel>) {
+pub(crate) fn add_dividers(w: &mut Walls, x: f64, y: f64, hd: f64, t: f64, f: f64, xs: &[f64], ys: &[f64], out: &mut Vec<Panel>) {
     if xs.is_empty() && ys.is_empty() {
         return;
     }
@@ -281,48 +366,95 @@ fn add_dividers(w: &mut Walls, x: f64, y: f64, hd: f64, t: f64, f: f64, xs: &[f6
     }
 }
 
-fn r2(v: f64) -> f64 {
+pub(crate) fn r2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
+}
+
+/// Kerf-Wert so, wie er ins Formular gehört (Punkt als Dezimaltrenner, 2 oder 3 Stellen).
+pub(crate) fn kerf_label(k: f64) -> String {
+    let s3 = format!("{k:.3}");
+    if s3.ends_with('0') { format!("{k:.2}") } else { s3 }
+}
+
+/// Ziffern als einzelne Striche (Siebensegment, Segmente mit kleinen Lücken, damit beim
+/// Schneiden keine Inseln herausfallen). `cx`: Mitte, `top`: Oberkante, `hgt`: Ziffernhöhe.
+pub(crate) fn digit_strokes(text: &str, cx: f64, top: f64, hgt: f64, max_w: f64) -> Vec<(crate::geom::P, crate::geom::P)> {
+    let width = |h: f64| -> f64 {
+        let (w, g, dw) = (0.6 * h, 0.25 * h, 0.2 * h);
+        let n = text.chars().count();
+        text.chars().map(|c| match c { '.' => dw, '1' => 0.2 * h, _ => w }).sum::<f64>() + g * (n.max(1) - 1) as f64
+    };
+    let h = if width(hgt) > max_w { hgt * max_w / width(hgt) } else { hgt };
+    let (w, g, dw, e) = (0.6 * h, 0.25 * h, 0.2 * h, 0.1 * h);
+    let mut x = cx - width(h) / 2.0;
+    let (bot, mid) = (top - h, top - h / 2.0);
+    let mut out = Vec::new();
+    for ch in text.chars() {
+        if ch == '.' {
+            out.push((p(x + 0.25 * dw, bot), p(x + 0.75 * dw, bot)));
+            x += dw + g;
+            continue;
+        }
+        // die Eins ist schmal: nur die rechten Segmente, ohne Leerraum davor
+        let cw = if ch == '1' { 0.2 * h } else { w };
+        let (x0, x1) = (x, x + cw);
+        let seg = |k: char| match k {
+            'a' => (p(x0 + e, top), p(x1 - e, top)),
+            'b' => (p(x1, top - e), p(x1, mid + e)),
+            'c' => (p(x1, mid - e), p(x1, bot + e)),
+            'd' => (p(x0 + e, bot), p(x1 - e, bot)),
+            'e' => (p(x0, mid - e), p(x0, bot + e)),
+            'f' => (p(x0, top - e), p(x0, mid + e)),
+            _ => (p(x0 + e, mid), p(x1 - e, mid)),
+        };
+        let segs = match ch {
+            '0' => "abcdef",
+            '1' => "bc",
+            '2' => "abged",
+            '3' => "abgcd",
+            '4' => "fgbc",
+            '5' => "afgcd",
+            '6' => "afgedc",
+            '7' => "abc",
+            '8' => "abcdefg",
+            '9' => "abcdfg",
+            _ => "",
+        };
+        out.extend(segs.chars().map(seg));
+        x += cw + g;
+    }
+    out
 }
 
 /// Schritt-für-Schritt-Anleitung zum Kerftest, mit den Werten dieses Kamms.
 fn anleitung(t: f64, ks: &[f64], strip: bool) -> Vec<String> {
-    use crate::i18n::num2;
     let n = ks.len();
-    let tabelle: Vec<String> = ks
-        .iter()
-        .enumerate()
-        .map(|(i, k)| {
-            let holes = if i == 0 { t!("Loch", "hole") } else { t!("Löcher", "holes") };
-            format!("{} {holes} = Kerf {} mm", i + 1, num2(*k))
-        })
-        .collect();
-    let tab = tabelle.join(", ");
-    let th = num2(t);
+    let tab = ks.iter().enumerate().map(|(i, k)| format!("{} = {}", i + 1, kerf_label(*k))).collect::<Vec<_>>().join(", ");
+    let th = format!("{t}");
     let mut a: Vec<String> = if crate::i18n::EN {
         vec![
             format!("1. Measure the material with calipers first and enter exactly that thickness ({th} mm); the test checks the fit in exactly this material."),
-            "2. Export the laser layout as SVG/DXF and cut it with your normal cutting settings. Turn any kerf compensation in the laser software OFF, or it is compensated twice.".to_string(),
+            "2. Export the laser layout and cut it with your normal cutting settings. Turn any kerf compensation in the laser software OFF, or it is compensated twice. The numbers are thin marking lines: engrave or score them at low power (exported with \"separate layers\" they sit on layer MARK); cut through they only leave thin slits.".to_string(),
             format!("3. The test comb has {n} slots along its top. Each is drawn for a different kerf value: slot 1 (left) at the full material thickness, each next one a little narrower. After cutting they are therefore tight to a different degree."),
-            format!("4. The small holes under each slot are only a numbering to count, they have no other purpose: {tab}."),
-            format!("5. Push an offcut of the same material with a cleanly cut edge into the slots one after another, from the left (1 hole, loosest) to the right ({n} holes, tightest)."),
+            format!("4. Under each slot stands its kerf value in mm, written exactly as you enter it in the \"Kerf (cut width)\" field. Slots from left to right: {tab}."),
+            format!("5. Push an offcut of the same material with a cleanly cut edge into the slots one after another, from the left (loosest) to the right (tightest)."),
             "6. Judge the fit: too loose = the piece falls out or wobbles. Right = it slides in with light thumb pressure, holds and does not wobble. Too tight = it only goes in by force or not at all.".to_string(),
-            "7. Take the kerf value of the slot that fits from the list in step 4. If the best fit lies between two slots (one a little loose, the next a little tight), take the average of the two.".to_string(),
+            "7. Read the value under the slot that fits. If the best fit lies between two slots (one a little loose, the next a little tight), take the average of the two.".to_string(),
         ]
     } else {
         vec![
             format!("1. Material vorher mit dem Messschieber messen und genau diese Stärke ({th} mm) eintragen; der Test misst die Passung in genau diesem Material."),
-            "2. Das Laser-Layout als SVG/DXF exportieren und mit deinen normalen Schneide-Einstellungen schneiden. Einen Kerf-Ausgleich in der Laser-Software dabei AUSschalten, sonst wird doppelt ausgeglichen.".to_string(),
+            "2. Das Laser-Layout exportieren und mit deinen normalen Schneide-Einstellungen schneiden. Einen Kerf-Ausgleich in der Laser-Software dabei AUSschalten, sonst wird doppelt ausgeglichen. Die Zahlen sind dünne Markierungslinien: mit wenig Leistung gravieren oder ritzen (beim Export mit „getrennten Ebenen“ liegen sie auf der Ebene MARK); durchgeschnitten bleiben nur feine Schlitze.".to_string(),
             format!("3. Der Prüfkamm hat oben {n} Schlitze. Jeder ist für einen anderen Kerf-Wert gezeichnet: Schlitz 1 (links) in voller Materialstärke, jeder weitere etwas schmaler. Nach dem Schneiden sind sie dadurch unterschiedlich stramm."),
-            format!("4. Die kleinen Löcher unter jedem Schlitz sind nur eine Nummerierung zum Abzählen, sie haben keine Funktion: {tab}."),
-            format!("5. Ein Reststück desselben Materials mit sauber geschnittener Kante nacheinander in die Schlitze stecken, von links (1 Loch, am lockersten) nach rechts ({n} Löcher, am strammsten)."),
+            format!("4. Unter jedem Schlitz steht sein Kerf-Wert in mm, genau so geschrieben, wie du ihn im Feld „Schnittbreite (Kerf)“ einträgst. Schlitze von links nach rechts: {tab}."),
+            "5. Ein Reststück desselben Materials mit sauber geschnittener Kante nacheinander in die Schlitze stecken, von links (am lockersten) nach rechts (am strammsten).".to_string(),
             "6. Bewerten: zu locker = das Stück fällt heraus oder wackelt. Passend = es lässt sich mit leichtem Daumendruck einschieben, sitzt fest und wackelt nicht. Zu stramm = geht nur mit Gewalt oder gar nicht hinein.".to_string(),
-            "7. Den Kerf-Wert des passenden Schlitzes aus der Liste in Schritt 4 nehmen. Liegt die beste Passung zwischen zwei Schlitzen (einer etwas zu locker, der nächste etwas zu stramm), den Mittelwert der beiden nehmen.".to_string(),
+            "7. Den Wert unter dem passenden Schlitz ablesen. Liegt die beste Passung zwischen zwei Schlitzen (einer etwas zu locker, der nächste etwas zu stramm), den Mittelwert der beiden nehmen.".to_string(),
         ]
     };
     if strip {
         a.push(t!(
-            "8. Gegenprobe mit dem Messstreifen: die 10 Stäbe (je 5 mm gezeichnet) herauslösen, flach und ohne Lücke mit den Schnittkanten dicht aneinanderlegen und die Gesamtlänge L mit dem Messschieber messen. Kerf = (50 − L) / 10. Beispiel: L = 48,2 mm → Kerf = 0,18 mm.",
+            "8. Gegenprobe mit dem Messstreifen: die 10 Stäbe (je 5 mm gezeichnet) herauslösen, flach und ohne Lücke mit den Schnittkanten dicht aneinanderlegen und die Gesamtlänge L mit dem Messschieber messen. Kerf = (50 − L) / 10. Beispiel: L = 48.2 mm → Kerf = 0.18 mm.",
             "8. Cross-check with the measuring strip: take out the 10 bars (each drawn 5 mm wide), lay them flat with their cut edges pressed together without gaps, and measure the total length L with calipers. Kerf = (50 − L) / 10. Example: L = 48.2 mm → kerf = 0.18 mm."
         ).to_string());
         a.push(t!(
@@ -356,14 +488,13 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
     if t - ks[n - 1] < 0.2 {
         return Err(t!("Der größte Kerf-Wert ist für diese Materialstärke zu groß", "The largest kerf value is too large for this material thickness").into());
     }
-    let pitch = (t + 6.0).max(8.0);
+    let pitch = (t + 6.0).max(12.0);
     let m = 6.0;
     let sd = 10.0_f64.max(2.5 * t);
-    let dot = 2.4;
+    let text_h = 3.0;
     let w = 2.0 * m + pitch * n as f64;
-    let h = sd + 4.0 + dot * n as f64 + 3.0;
+    let h = sd + 3.0 + text_h + 4.0;
     let mut nodes = vec![crate::geom::line(p(0.0, 0.0)), crate::geom::line(p(w, 0.0)), crate::geom::line(p(w, h))];
-    let mut circles = Vec::new();
     for i in (0..n).rev() {
         let cx = m + pitch * (i as f64 + 0.5);
         let sw = t - ks[i];
@@ -373,18 +504,20 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
         nodes.push(crate::geom::line(p(cx - sw / 2.0, h)));
     }
     nodes.push(crate::geom::line(p(0.0, h)));
-    for (i, _) in ks.iter().enumerate() {
+    // unter jedem Schlitz sein Kerf-Wert als Markierungslinien (nur im Laser-Layout)
+    let mut marks = Vec::new();
+    for (i, k) in ks.iter().enumerate() {
         let cx = m + pitch * (i as f64 + 0.5);
-        for j in 0..=i {
-            circles.push((p(cx, h - sd - 3.0 - dot * j as f64), 0.6));
-        }
+        marks.extend(digit_strokes(&kerf_label(*k), cx, h - sd - 3.0, text_h, pitch - 2.0));
     }
+    let circles: Vec<(crate::geom::P, f64)> = Vec::new();
     let comb = Shape { outer: Contour { nodes }, holes: vec![], circles, lines: vec![] };
+    let comb_marked = Shape { lines: marks, ..comb.clone() };
     let flat = |o: crate::panel::V3| Place { o, u: X, v: Y, w: Z };
     let mut comb_panel = Panel::plate(t!("Kerf-Kamm", "Kerf comb"), w, h, t, flat(v3(0.0, 0.0, 0.0)));
     comb_panel.custom = Some(comb.clone());
     let mut panels = vec![comb_panel];
-    let mut layout = vec![(t!("Kerf-Kamm", "Kerf comb").to_string(), comb)];
+    let mut layout = vec![(t!("Kerf-Kamm", "Kerf comb").to_string(), comb_marked)];
     let (bw, bh, nb) = (5.0, 15.0, 10usize);
     if pr.strip {
         let x0 = w + 5.0;
@@ -394,7 +527,7 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
         let lines = (1..nb).map(|i| (p(bw * i as f64, 0.0), p(bw * i as f64, bh))).collect();
         layout.push((t!("Messstreifen", "Measuring strip").to_string(), Shape { outer: rect(0.0, 0.0, bw * nb as f64, bh), holes: vec![], circles: vec![], lines }));
     }
-    let slots: Vec<Value> = ks.iter().enumerate().map(|(i, k)| json!({"schlitz": i + 1, "punkte": i + 1, "kerf_mm": k, "gezeichnete_breite_mm": r2(t - k)})).collect();
+    let slots: Vec<Value> = ks.iter().enumerate().map(|(i, k)| json!({"schlitz": i + 1, "beschriftung": kerf_label(*k), "kerf_mm": k, "gezeichnete_breite_mm": r2(t - k)})).collect();
     let info = json!({
         "typ": "kerftest",
         "staerke_mm": t,
@@ -412,6 +545,11 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     if pr.kind == Kind::KerfTest {
         return kerf_test(pr);
     }
+    if pr.kind == Kind::Gridfinity {
+        let mut info = json!({"typ": "gridfinity", "staerke_mm": t});
+        let panels = crate::extra::gridfinity(pr, t, &mut info)?;
+        return Ok(Built { panels, info, layout: None });
+    }
     let f = if pr.finger > 0.0 { pr.finger } else { 2.0 * t };
     if f < t {
         return Err(t!("Fingerbreite sollte mindestens so groß wie die Materialstärke sein", "The finger width should be at least the material thickness").into());
@@ -420,13 +558,16 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     // Außen- in Innenmaße umrechnen
     let (mut x, mut y, mut h) = (pr.x, pr.y, pr.h);
     if pr.outside {
-        x -= 2.0 * t;
-        y -= 2.0 * t;
-        h -= match pr.kind {
-            Kind::Closed | Kind::Hinge => 2.0 * t,
-            Kind::Open | Kind::Sliding => t,
-            Kind::KerfTest => 0.0,
+        // Wandstärken, die außen dazukommen: (Breite, Tiefe, Höhe)
+        let (dx, dy, dh) = match pr.kind {
+            Kind::Closed | Kind::Hinge | Kind::Based | Kind::Enclosure | Kind::TwoPiece => (2.0 * t, 2.0 * t, 2.0 * t),
+            Kind::Open | Kind::Sliding | Kind::Crate | Kind::DividerTray | Kind::Uneven => (2.0 * t, 2.0 * t, t),
+            Kind::Half => (if pr.sides { 2.0 * t } else { 0.0 }, t, t),
+            _ => (0.0, 0.0, 0.0),
         };
+        x -= dx;
+        y -= dy;
+        h -= dh;
     }
     if !pr.sx.is_empty() {
         x = pr.sx.iter().sum::<f64>() + (pr.sx.len() as f64 - 1.0) * t;
@@ -435,7 +576,8 @@ pub fn build(pr: &Params) -> Result<Built, String> {
         y = pr.sy.iter().sum::<f64>() + (pr.sy.len() as f64 - 1.0) * t;
     }
     let min = 3.0 * t;
-    if x < min || y < min || h < min {
+    let fixed_size = matches!(pr.kind, Kind::Rack | Kind::SbcRack | Kind::Uneven);
+    if !fixed_size && (x < min || y < min || h < min) || (pr.kind == Kind::Rack && y < min) {
         return Err(t!(
             format!("Innenmaße {:.1} × {:.1} × {:.1} mm sind zu klein für {t} mm Material (mindestens {min:.1} mm)", x, y, h),
             format!("Inner size {:.1} × {:.1} × {:.1} mm is too small for {t} mm material (at least {min:.1} mm)", x, y, h)
@@ -453,7 +595,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     let names_body: [&'static str; 6] = t!(["Boden", "Deckel", "Vorne", "Hinten", "Links", "Rechts"], ["Bottom", "Top", "Front", "Back", "Left", "Right"]);
     let mut panels: Vec<Panel> = Vec::new();
     let mut info = json!({
-        "typ": match pr.kind { Kind::Closed => "geschlossen", Kind::Open => "offen", Kind::Sliding => "schiebedeckel", Kind::Hinge => "scharnier", Kind::KerfTest => "kerftest" },
+        "typ": kind_name(pr.kind),
         "innenmass_mm": [r2(x), r2(y), r2(h)],
         "staerke_mm": t,
         "fingerbreite_mm": r2(f),
@@ -465,9 +607,10 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             let cfg = BoxCfg {
                 x, y, h, t, f,
                 bottom: true, top: closed, front: true, back: true, left: true, right: true,
-                front_h: h, back_forced: vec![], names: names_body,
+                front_h: h, back_forced: vec![], names: names_body, corner_h: None,
             };
             let mut w = walls(&cfg);
+            w.mark();
             let hd = if pr.divider_h > 0.0 { pr.divider_h.min(h) } else { h };
             let mut divs = Vec::new();
             add_dividers(&mut w, x, y, hd, t, f, &xs, &ys, &mut divs);
@@ -508,9 +651,10 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             let cfg = BoxCfg {
                 x, y, h, t, f,
                 bottom: true, top: false, front: true, back: true, left: true, right: true,
-                front_h: zl, back_forced: vec![], names: names_body,
+                front_h: zl, back_forced: vec![], names: names_body, corner_h: None,
             };
             let mut w = walls(&cfg);
+            w.mark();
             let hd_max = zl - hr;
             let hd = if pr.divider_h > 0.0 { pr.divider_h.min(hd_max) } else { hd_max };
             let mut divs = Vec::new();
@@ -561,9 +705,10 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             let cfg = BoxCfg {
                 x, y, h, t, f,
                 bottom: true, top: false, front: true, back: true, left: true, right: true,
-                front_h: h, back_forced: vec![(lo, hi)], names: names_body,
+                front_h: h, back_forced: vec![(lo, hi)], names: names_body, corner_h: None,
             };
             let mut w = walls(&cfg);
+            w.mark();
             let hole_r = (d + 0.2) / 2.0;
             for side in [w.left.as_mut(), w.right.as_mut()].into_iter().flatten() {
                 let n0 = y + t;
@@ -590,7 +735,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             let lcfg = BoxCfg {
                 x: xl, y: yl, h: hlid, t, f,
                 bottom: true, top: false, front: true, back: false, left: true, right: true,
-                front_h: hlid, back_forced: vec![],
+                front_h: hlid, back_forced: vec![], corner_h: None,
                 names: t!(["Deckel", "-", "Deckel vorne", "-", "Deckel-Wange links", "Deckel-Wange rechts"], ["Lid", "-", "Lid front", "-", "Lid cheek left", "Lid cheek right"]),
             };
             let mut lw = walls(&lcfg);
@@ -612,7 +757,77 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             });
             info["deckelhoehe_mm"] = json!(r2(hl));
         }
-        Kind::KerfTest => unreachable!(),
+        Kind::KerfTest | Kind::Gridfinity => unreachable!(),
+        other => {
+            let d = crate::extra::Dims { x, y, h, t, f, c, xs: &xs, ys: &ys, names: names_body };
+            panels = match other {
+                Kind::TwoPiece => crate::extra::two_piece(pr, &d, &mut info)?,
+                Kind::Based => crate::extra::based(pr, &d, &mut info)?,
+                Kind::Crate => crate::extra::crate_box(pr, &d, &mut info)?,
+                Kind::DividerTray => crate::extra::divider_tray(pr, &d, &mut info)?,
+                Kind::Insert => crate::extra::insert(pr, &d, &mut info)?,
+                Kind::Half => crate::extra::half(pr, &d, &mut info)?,
+                Kind::Uneven => crate::extra::uneven(pr, &d, &mut info)?,
+                Kind::Enclosure => crate::extra::enclosure(pr, &d, &mut info)?,
+                Kind::Rack => crate::extra::rack(pr, &d, &mut info)?,
+                Kind::SbcRack => crate::extra::sbc_rack(pr, &d, &mut info)?,
+                _ => unreachable!(),
+            };
+        }
+    }
+    // Ausschnitte (die schräge Box schneidet sie selbst vor dem Beschnitt)
+    if pr.kind != Kind::Uneven {
+        crate::cutouts::apply_all(&mut panels, &pr.cutouts)?;
+    }
+    if !pr.cutouts.is_empty() {
+        info["ausschnitte"] = json!(pr.cutouts.len());
+    }
+    // Typen mit fester bzw. eigener Größe: Breite/Tiefe/Höhe aus dem Formular gelten nicht
+    match pr.kind {
+        Kind::Rack | Kind::SbcRack => {
+            if let Some(o) = info.as_object_mut() {
+                o.remove("innenmass_mm");
+            }
+        }
+        Kind::Uneven => {
+            if let Some(ch) = pr.corner_h {
+                let hm = ch.iter().cloned().fold(0.0, f64::max);
+                info["innenmass_mm"] = json!([r2(x), r2(y), r2(hm)]);
+            }
+        }
+        _ => {}
     }
     Ok(Built { panels, info, layout: None })
+}
+
+/// Formularname eines Typs.
+pub fn kind_name(k: Kind) -> &'static str {
+    match k {
+        Kind::Closed => "geschlossen",
+        Kind::Open => "offen",
+        Kind::Sliding => "schiebedeckel",
+        Kind::Hinge => "scharnier",
+        Kind::KerfTest => "kerftest",
+        Kind::TwoPiece => "stuelp",
+        Kind::Based => "sockel",
+        Kind::Crate => "kiste",
+        Kind::DividerTray => "trennschale",
+        Kind::Insert => "einsatz",
+        Kind::Half => "winkel",
+        Kind::Uneven => "schraeg",
+        Kind::Enclosure => "gehaeuse",
+        Kind::Rack => "rack",
+        Kind::SbcRack => "pirack",
+        Kind::Gridfinity => "gridfinity",
+    }
+}
+
+/// Typ zu einem Formularnamen.
+pub fn kind_from(name: &str) -> Option<Kind> {
+    [
+        Kind::Closed, Kind::Open, Kind::Sliding, Kind::Hinge, Kind::KerfTest, Kind::TwoPiece, Kind::Based, Kind::Crate,
+        Kind::DividerTray, Kind::Insert, Kind::Half, Kind::Uneven, Kind::Enclosure, Kind::Rack, Kind::SbcRack, Kind::Gridfinity,
+    ]
+    .into_iter()
+    .find(|k| kind_name(*k) == name)
 }

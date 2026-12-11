@@ -1,0 +1,1 @@
+{"entry": "stuelp", "params": {"faecher_x": "40*2"}, "expect": {"reply": {"result": {"anzahl_teile": 11}}, "model": {"body_count": 11}}}

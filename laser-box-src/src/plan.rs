@@ -29,21 +29,43 @@ fn text<'a>(v: &'a Value, key: &str, default: &'a str) -> &'a str {
 }
 
 pub fn kind_of(entry: &str) -> Option<Kind> {
-    Some(match entry {
-        "kerftest" => Kind::KerfTest,
-        "geschlossen" => Kind::Closed,
-        "offen" => Kind::Open,
-        "schiebedeckel" => Kind::Sliding,
-        "scharnier" => Kind::Hinge,
-        _ => return None,
-    })
+    boxes::kind_from(entry)
+}
+
+/// Plattenformate (Breite × Höhe, quer).
+pub const SHEETS: [(&str, f64, f64); 9] = [
+    ("a5", 210.0, 148.0),
+    ("a4", 297.0, 210.0),
+    ("a3", 420.0, 297.0),
+    ("a2", 594.0, 420.0),
+    ("a1", 841.0, 594.0),
+    ("300x200", 300.0, 200.0),
+    ("400x300", 400.0, 300.0),
+    ("600x400", 600.0, 400.0),
+    ("600x300", 600.0, 300.0),
+];
+
+/// Plattengröße aus Vorlage oder freien Feldern.
+pub fn sheet_size(v: &Value, dw: f64, dh: f64) -> (f64, f64) {
+    let fmt = text(v, "plattenformat", "frei");
+    if let Some(&(_, w, h)) = SHEETS.iter().find(|s| s.0 == fmt) {
+        return (w, h);
+    }
+    let get = |k: &str, d: f64| v.get(k).and_then(Value::as_f64).unwrap_or(d);
+    (get("plattenbreite", dw), get("plattenhoehe", dh))
 }
 
 pub fn params_from(kind: Kind, v: &Value) -> Result<Params, (String, String)> {
     fn e(field: &'static str) -> impl Fn(String) -> (String, String) { move |m| (field.to_string(), m) }
     let t = num(v, "staerke", 3.0).map_err(e("staerke"))?;
-    let sx = boxes::parse_sections(text(v, "faecher_x", "")).map_err(e("faecher_x"))?;
-    let sy = boxes::parse_sections(text(v, "faecher_y", "")).map_err(e("faecher_y"))?;
+    // dieselben Vorgaben wie im Formular, falls ein Programm das Feld weglässt
+    let (fx, fy) = match kind {
+        Kind::Insert => ("40*3", "30*2"),
+        Kind::DividerTray => ("", "30*3"),
+        _ => ("", ""),
+    };
+    let sx = boxes::parse_sections(text(v, "faecher_x", fx)).map_err(e("faecher_x"))?;
+    let sy = boxes::parse_sections(text(v, "faecher_y", fy)).map_err(e("faecher_y"))?;
     Ok(Params {
         kind,
         x: num(v, "breite", 100.0).map_err(e("breite"))?,
@@ -64,7 +86,43 @@ pub fn params_from(kind: Kind, v: &Value) -> Result<Params, (String, String)> {
         kerf_to: num(v, "kerf_bis", 0.3).map_err(e("kerf_bis"))?,
         kerf_step: num(v, "kerf_schritt", 0.05).map_err(e("kerf_schritt"))?,
         strip: flag(v, "messstreifen", true),
+        overhang: num(v, "ueberstand", 10.0).map_err(e("ueberstand"))?,
+        handles: flag(v, "griffe", true),
+        sides: flag(v, "seitenwaende", true),
+        corner_h: corner_heights(text(v, "eckhoehen", "60, 60, 30, 30")).map_err(e("eckhoehen"))?,
+        rack19: text(v, "rackbreite", "19") != "10",
+        units: num(v, "einheiten", 1.0).map_err(e("einheiten"))?.round().clamp(1.0, 12.0) as u32,
+        board: text(v, "board", "pi").to_string(),
+        levels: num(v, "etagen", 3.0).map_err(e("etagen"))?.round().clamp(1.0, 12.0) as u32,
+        level_pitch: num(v, "etagenabstand", 30.0).map_err(e("etagenabstand"))?,
+        screw: text(v, "schraube", "m3").to_string(),
+        screw_len: num(v, "schraubenlaenge", 12.0).map_err(e("schraubenlaenge"))?,
+        mount_holes: flag(v, "befestigung", false),
+        grid: (
+            num(v, "raster_x", 3.0).map_err(e("raster_x"))?.round().max(0.0) as u32,
+            num(v, "raster_y", 2.0).map_err(e("raster_y"))?.round().max(0.0) as u32,
+        ),
+        opening: num(v, "oeffnung", 38.0).map_err(e("oeffnung"))?,
+        base_plate: flag(v, "bodenplatte", true),
+        magnets: flag(v, "magnete", false),
+        cutouts: crate::cutouts::parse(text(v, "ausschnitte", "")).map_err(e("ausschnitte"))?,
     })
+}
+
+/// Eckhöhen „vorne links, vorne rechts, hinten rechts, hinten links“, z. B. „60, 60, 30, 30“.
+fn corner_heights(s: &str) -> Result<Option<[f64; 4]>, String> {
+    if s.trim().is_empty() {
+        return Ok(None);
+    }
+    let v: Vec<f64> = s
+        .split([',', ';', ' '])
+        .filter(|x| !x.trim().is_empty())
+        .map(|x| x.trim().parse::<f64>().map_err(|_| t!(format!("„{x}“ ist keine Zahl"), format!("\"{x}\" is not a number"))))
+        .collect::<Result<_, _>>()?;
+    if v.len() != 4 {
+        return Err(t!("Vier Eckhöhen angeben: vorne links, vorne rechts, hinten rechts, hinten links", "Give four corner heights: front left, front right, back right, back left").into());
+    }
+    Ok(Some([v[0], v[1], v[2], v[3]]))
 }
 
 /// Einfaches Regal-Packen: Teile nach Höhe sortiert in Reihen bis zur Plattenbreite.
@@ -163,7 +221,15 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
     let kind = kind_of(typ).ok_or_else(|| ("typ".to_string(), t!(format!("unbekannter Typ `{typ}`"), format!("unknown type `{typ}`"))))?;
     let pr = params_from(kind, v)?;
     let built = boxes::build(&pr).map_err(|m| ("parameter".to_string(), m))?;
-    let default_name = if kind == Kind::KerfTest { t!("Kerftest", "Kerf test") } else { "Box" };
+    let default_name = match kind {
+        Kind::KerfTest => t!("Kerftest", "Kerf test"),
+        Kind::Gridfinity => "Gridfinity",
+        Kind::Rack => "Rack",
+        Kind::SbcRack => t!("SBC-Rack", "SBC rack"),
+        Kind::Insert => t!("Einsatz", "Insert"),
+        Kind::Enclosure => t!("Gehäuse", "Enclosure"),
+        _ => "Box",
+    };
     let name = text(v, "name", default_name).trim().to_string();
     let name = if name.is_empty() { default_name.to_string() } else { name };
     let name = unique_name(&name, &ctx.names);
@@ -180,7 +246,7 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
         _ => (true, true),
     };
     let gap = num(v, "abstand", 3.0).map_err(|m| ("abstand".to_string(), m))?.max(0.0);
-    let sheet_w = num(v, "plattenbreite", 400.0).map_err(|m| ("plattenbreite".to_string(), m))?.max(20.0);
+    let sheet_w = sheet_size(v, 400.0, 300.0).0.max(20.0);
     let t = pr.t;
 
     // Formen und Raumlage

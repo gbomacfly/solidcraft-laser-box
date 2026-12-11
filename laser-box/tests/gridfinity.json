@@ -1,0 +1,1 @@
+{"entry": "gridfinity", "params": {"magnete": true}, "expect": {"reply": {"result": {"anzahl_teile": 2}}, "model": {"body_count": 2}}}

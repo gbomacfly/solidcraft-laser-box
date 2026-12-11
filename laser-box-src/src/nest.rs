@@ -565,6 +565,8 @@ pub fn items_from_inspect(v: &Value) -> (Vec<Item>, usize) {
 pub struct Placed {
     pub item: Item,
     pub outer: bool,
+    /// offene Linie frei innerhalb eines Teils (Beschriftung): gravieren statt schneiden
+    pub mark: bool,
 }
 
 pub struct Sheet {
@@ -638,7 +640,8 @@ pub fn nest(layouts: &[(String, Vec<Item>)], ep: &ExportParams) -> Result<Nested
                         && boxes[k].hi.x < o.hi.x - 1e-6
                         && boxes[k].hi.y < o.hi.y - 1e-6
                 });
-                items.push(Placed { item: it.moved(rot, d), outer: !inner });
+                let open = matches!(it, Item::Poly { closed: false, .. });
+                items.push(Placed { item: it.moved(rot, d), outer: !inner, mark: open && inner });
             }
             area += pt.bbox.w() * pt.bbox.h();
         }
@@ -680,8 +683,8 @@ impl ExportParams {
     pub fn from_json(v: &Value) -> ExportParams {
         let num = |k: &str, d: f64| v.get(k).and_then(Value::as_f64).unwrap_or(d);
         ExportParams {
-            w: num("plattenbreite", 400.0),
-            h: num("plattenhoehe", 300.0),
+            w: crate::plan::sheet_size(v, 400.0, 300.0).0,
+            h: crate::plan::sheet_size(v, 400.0, 300.0).1,
             margin: num("rand", 5.0).max(0.0),
             gap: num("abstand", 3.0).max(0.0),
             rotate: v.get("drehen").and_then(Value::as_bool).unwrap_or(true),
@@ -814,7 +817,7 @@ pub fn export_files(layouts: &[(String, Vec<Item>)], ep: &ExportParams, fo: &Fil
         let mut items: Vec<(Item, &str)> = Vec::new();
         for (s, off) in sheets {
             for pl in &s.items {
-                let layer = if !ep.roles { "0" } else if pl.outer { "OUTLINE" } else { "CUT" };
+                let layer = if !ep.roles { "0" } else if pl.mark { "MARK" } else if pl.outer { "OUTLINE" } else { "CUT" };
                 items.push((pl.item.moved(false, *off), layer));
             }
             if fo.frame {
@@ -851,6 +854,7 @@ pub fn dxf_r12(items: &[(Item, &str)], w: f64, h: f64) -> String {
         let color = match *l {
             "OUTLINE" => 1,
             "CUT" => 5,
+            "MARK" => 3,
             "FRAME" => 8,
             _ => 7,
         };
@@ -913,6 +917,7 @@ pub fn svg_doc(items: &[(Item, &str)], w: f64, h: f64) -> String {
     for (it, l) in items {
         let color = match *l {
             "CUT" => "#0000ff",
+            "MARK" => "#00a000",
             "FRAME" => "#808080",
             _ => "#ff0000",
         };

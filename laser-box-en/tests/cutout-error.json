@@ -1,0 +1,1 @@
+{"entry": "offen", "params": {"ausschnitte": "front fan 140"}, "expect": {"error": "invalid_input", "message": "reaches beyond the wall"}}

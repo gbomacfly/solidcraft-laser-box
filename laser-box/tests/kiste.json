@@ -1,0 +1,1 @@
+{"entry": "kiste", "params": {"breite": 150, "tiefe": 120, "hoehe": 80}, "expect": {"reply": {"result": {"anzahl_teile": 5}}, "model": {"body_count": 5}}}

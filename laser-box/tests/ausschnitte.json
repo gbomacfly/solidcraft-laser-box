@@ -1,0 +1,1 @@
+{"entry": "geschlossen", "params": {"breite": 150, "tiefe": 120, "hoehe": 100, "ausschnitte": "hinten luefter 80; vorne rund 12 @ -40,0; links rechteck 30x15; deckel nema 17"}, "expect": {"reply": {"result": {"ausschnitte": 4}}, "model": {"body_count": 6}}}

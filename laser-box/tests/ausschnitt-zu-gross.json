@@ -1,0 +1,1 @@
+{"entry": "offen", "params": {"ausschnitte": "vorne luefter 140"}, "expect": {"error": "invalid_input", "message": "ragt über die Wand"}}

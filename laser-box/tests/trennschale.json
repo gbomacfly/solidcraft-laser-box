@@ -1,0 +1,1 @@
+{"entry": "trennschale", "params": {}, "expect": {"reply": {"result": {"anzahl_teile": 7}}, "model": {"body_count": 7}}}

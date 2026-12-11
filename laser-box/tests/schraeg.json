@@ -1,0 +1,1 @@
+{"entry": "schraeg", "params": {}, "expect": {"reply": {"result": {"anzahl_teile": 5}}, "model": {"body_count": 5}}}

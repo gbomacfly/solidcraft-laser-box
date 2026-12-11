@@ -1,0 +1,1 @@
+{"entry": "gehaeuse", "params": {"breite": 120, "befestigung": true}, "expect": {"reply": {"result": {"anzahl_teile": 6}}, "model": {"body_count": 6}}}

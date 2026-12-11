@@ -1,0 +1,1 @@
+{"entry": "offen", "params": {"plattenformat": "a4", "ausgabe": "laser"}, "expect": {"reply": {"result": {"anzahl_teile": 5}}}}
