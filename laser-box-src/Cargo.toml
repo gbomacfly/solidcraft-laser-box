@@ -1,0 +1,23 @@
+[package]
+name = "laser_box"
+version = "0.2.1"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+serde_json = "1"
+wit-bindgen = "0.63"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "plan"
+path = "src/bin/plan.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

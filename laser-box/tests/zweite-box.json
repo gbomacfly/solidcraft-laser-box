@@ -1,0 +1,1 @@
+{"entry": "box", "design": "vorhandene-box.sc", "params": {"typ": "geschlossen"}, "expect": {"reply": {"result": {"name": "Box 2"}}, "model": {"body_count": 12, "total": {"volume_mm3": 243312}}}}

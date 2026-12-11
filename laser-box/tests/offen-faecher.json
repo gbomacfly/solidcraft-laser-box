@@ -1,0 +1,1 @@
+{"entry": "box", "params": {"typ": "offen", "faecher_x": "40*3", "faecher_y": "30:54", "hoehe": 50}, "expect": {"reply": {"result": {"anzahl_teile": 8, "innenmass_mm": [126, 87, 50]}}, "model": {"body_count": 8}}}

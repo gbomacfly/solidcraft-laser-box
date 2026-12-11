@@ -1,0 +1,1 @@
+{"entry": "box", "params": {"typ": "kerftest"}, "expect": {"reply": {"result": {"name": "Kerftest", "anzahl_teile": 11}}, "model": {"body_count": 11}}}

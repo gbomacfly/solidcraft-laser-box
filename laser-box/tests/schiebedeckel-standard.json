@@ -1,0 +1,1 @@
+{"entry": "box", "params": {"typ": "schiebedeckel"}, "expect": {"reply": {"result": {"anzahl_teile": 12}}, "model": {"body_count": 12}}}

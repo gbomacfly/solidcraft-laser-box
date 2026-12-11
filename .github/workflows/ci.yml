@@ -1,0 +1,100 @@
+# Baut, prüft und testet das Plugin bei jedem Push und Pull Request. Ein Tag wie v0.2.1
+# veröffentlicht zusätzlich ein Release mit laser-box.zip, das SolidCraft als Update anbietet.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  SOLIDCRAFT_VERSION: "0.61.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust mit Wasm-Ziel
+        working-directory: laser-box-src
+        run: rustup toolchain install
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-tools
+
+      - name: Unit-Tests
+        working-directory: laser-box-src
+        run: cargo test --release
+
+      - name: Bauen
+        run: ./build.sh
+
+      - name: Cache solidcraft-cli
+        id: cli
+        uses: actions/cache@v4
+        with:
+          path: solidcraft-cli
+          key: solidcraft-cli-${{ env.SOLIDCRAFT_VERSION }}-linux-x86_64
+
+      - name: solidcraft-cli holen
+        if: steps.cli.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="solidcraft-cli-$SOLIDCRAFT_VERSION-linux-x86_64"
+          gh release download "v$SOLIDCRAFT_VERSION" --repo tangency-labs/solidcraft --pattern "$name.tar.gz"
+          tar -xzf "$name.tar.gz" --strip-components=1 "$name/solidcraft-cli"
+          rm "$name.tar.gz"
+
+      - name: Plugin prüfen
+        run: |
+          ./solidcraft-cli plugin check laser-box
+          ./solidcraft-cli plugin check dist/laser-box.zip
+
+      - name: Plugin testen
+        run: ./solidcraft-cli plugin test laser-box --require-cases
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: dist/laser-box.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: dist
+
+      - name: Tag, Version und Repo abgleichen
+        run: |
+          python3 gen_manifest.py >/dev/null
+          version=$(jq -r .version laser-box/plugin.json)
+          repo=$(jq -r '.updates.github // empty' laser-box/plugin.json)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Version $version in plugin.json (Tag v$version setzen)."
+            exit 1
+          fi
+          if [ "$repo" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::updates.github ist '$repo', erwartet $GITHUB_REPOSITORY."
+            exit 1
+          fi
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/laser-box.zip --verify-tag --title "Laser-Box $GITHUB_REF_NAME" --notes-file CHANGELOG.md
