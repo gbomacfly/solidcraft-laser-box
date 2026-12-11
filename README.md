@@ -1,161 +1,172 @@
-# Laser-Box – boxes.py-Plugin für SolidCraft
+# Laser-Box – a boxes.py-style plugin for SolidCraft
 
-*Finger-jointed laser-cut boxes (closed, open/drawer, sliding lid, hinged lid, with dividers) and a kerf test,
-as a plugin for [SolidCraft](https://solidcraft.io): a true-to-size 3D model plus a flat, kerf-compensated laser
-layout. Inspired by boxes.py; the UI is in German.*
+[Deutsch](README.de.md) · **English**
 
-![Die vier Boxtypen](docs/vorschau.png)
+![The four box types](docs/vorschau.png)
 
-Fingerzinken-Boxen für den Lasercutter, nach dem Vorbild von [boxes.py](https://boxes.hackerspace-bamberg.de),
-direkt in SolidCraft: als maßhaltiges 3D-Modell (jede Platte ein eigener Körper, zusammengesteckt)
-und als flaches Laser-Layout in einer Skizze, mit Kerf-Ausgleich.
+Finger-jointed boxes for the laser cutter, modelled on [boxes.py](https://boxes.hackerspace-bamberg.de),
+right inside [SolidCraft](https://solidcraft.io): as a true-to-size 3D model (every panel its own body,
+assembled) and as a flat laser layout in a sketch, with kerf compensation.
 
-## Installieren
+## Install
 
-In SolidCraft (ab 0.61) **Einstellungen › Plugins** öffnen und von GitHub installieren:
-`gbomacfly/solidcraft-laser-box`. Oder `laser-box.zip` aus den
-[Releases](https://github.com/gbomacfly/solidcraft-laser-box/releases) laden und mit
-**Install plugin…** wählen. Neue Releases bietet SolidCraft danach selbst als Update an.
+The plugin comes in two languages, as two packages built from the same code:
 
-## Bedienung
+| Package | Language | File in the release |
+|---|---|---|
+| `laser-box` | German | `laser-box.zip` |
+| `laser-box-en` | English | `laser-box-en.zip` |
 
-Im Model-Tab gibt es einen Knopf **Laser-Box**. Er öffnet zuerst ein kleines Fenster mit
-**Was bauen?** und Vorschaubildern; **Weiter** öffnet das Formular des gewählten Typs mit genau
-seinen Feldern (Abschnitte lassen sich zuklappen). **Erzeugen** baut ihn, die Vorschau zeigt ihn
-schon beim Eintippen.
+SolidCraft offers no translations for plugins and does not tell them the UI language, so you pick the
+language by picking the package. Install only one of the two.
 
-Im Plugins-Menü stehen die Typen zusätzlich einzeln, für den direkten Weg. (Ab einer SolidCraft-Version
-mit `host_ui` lassen sie sich dort ausblenden; 0.61 kennt das noch nicht.)
+In SolidCraft (0.61 or newer) open **Settings › Plugins** and install `laser-box-en.zip` from the
+[releases](https://github.com/gbomacfly/solidcraft-laser-box/releases) with **Install plugin…**.
+SolidCraft then offers new releases as updates on its own.
 
-Für Skripte und MCP ist jeder Typ ein eigener Befehl: `laser-box.geschlossen`, `laser-box.offen`,
-`laser-box.schiebedeckel`, `laser-box.scharnier`, `laser-box.kerftest`.
+## Usage
 
-| Typ | Was entsteht |
+The Model tab gets a **Laser-Box** button. It first opens a small window, **What to build?**, with
+preview tiles; **Next** opens the form of the chosen type with exactly its fields (sections can be
+collapsed). **Create** builds it; the preview shows it while you type.
+
+The Plugins menu also lists the types one by one, as a shortcut. (A SolidCraft version with `host_ui`
+can hide them there; 0.61 does not support that yet.)
+
+For scripts and MCP every type is its own command: `laser-box-en.geschlossen` (closed),
+`laser-box-en.offen` (open), `laser-box-en.schiebedeckel` (sliding lid), `laser-box-en.scharnier`
+(hinged lid), `laser-box-en.kerftest` (kerf test). The ids and parameter names are the same in both
+packages, so scripts work with either; only texts, part names and reply keys differ.
+
+| Type | What you get |
 |---|---|
-| **Geschlossene Box** | Boden, Deckel und vier Wände, alle Kanten gezinkt (ClosedBox) |
-| **Offene Box / Schublade** | ohne Deckel, optional Griffloch in der Vorderwand (OpenBox / TypeTray) |
-| **Box mit Schiebedeckel** | Deckel gleitet zwischen eingeleimten Schienen, Vorderwand niedriger, Griffloch im Deckel |
-| **Box mit Scharnierdeckel** | Stülpdeckel mit Wangen außen, Stift hinter der Rückwand, öffnet über 100° |
-| **Kerftest** | Prüfkamm mit vorkompensierten Schlitzen und Messstreifen aus 10 Stäben |
+| **Closed box** | bottom, top and four walls, every edge finger-jointed (ClosedBox) |
+| **Open box / drawer** | no top, optional grip hole in the front wall (OpenBox / TypeTray) |
+| **Box with sliding lid** | lid slides between glued-in rails, lower front wall, grip hole in the lid |
+| **Box with hinged lid** | lid with cheeks outside the walls, pin behind the back wall, opens past 100° |
+| **Kerf test** | test comb with pre-compensated slots and a measuring strip of 10 bars |
 
-Alle Typen können **Fächer** bekommen: Teiler mit Zapfen in Boden und Wänden, über Kreuz halb
-eingeschlitzt.
+Every type can get **compartments**: dividers with tabs into the bottom and walls, half-slotted where
+they cross.
 
-## Kerftest
+## Kerf test
 
-![Kerftest-Layout](docs/kerftest-layout.png)
+![Kerf test layout](docs/kerftest-layout.png)
 
-Der Laser verdampft beim Schneiden eine schmale Fuge, die Schnittbreite (Kerf). Ohne Ausgleich
-werden Zinken dadurch zu schmal und Schlitze zu breit, die Box wackelt. Der Kerftest ermittelt
-den Wert, den du danach bei den Boxen unter **Schnittbreite (Kerf)** einträgst.
+The laser vaporises a narrow gap while cutting, the kerf. Without compensation, fingers end up too
+narrow and slots too wide, and the box wobbles. The kerf test finds the value you then enter for your
+boxes as **Kerf (cut width)**.
 
-**Was entsteht:** ein Prüfkamm mit mehreren Schlitzen oben und ein Messstreifen aus 10 Stäben.
+**What you get:** a test comb with several slots along the top and a measuring strip of 10 bars.
 
-**Die Löcher unter den Schlitzen** sind nur die Nummer des Schlitzes, zum Abzählen. Sie haben
-sonst keine Funktion:
+**The holes below the slots** only number the slots, so you can count them. They have no other purpose:
 
-| Löcher unter dem Schlitz | Schlitz | gezeichnet für Kerf (Standard) | gezeichnete Breite bei 3 mm Material |
+| Holes below the slot | Slot | drawn for kerf (default) | drawn width for 3 mm material |
 |---|---|---|---|
-| 1 | 1 (ganz links) | 0,00 mm | 3,00 mm |
-| 2 | 2 | 0,05 mm | 2,95 mm |
-| 3 | 3 | 0,10 mm | 2,90 mm |
-| 4 | 4 | 0,15 mm | 2,85 mm |
-| 5 | 5 | 0,20 mm | 2,80 mm |
-| 6 | 6 | 0,25 mm | 2,75 mm |
-| 7 | 7 (ganz rechts) | 0,30 mm | 2,70 mm |
+| 1 | 1 (far left) | 0.00 mm | 3.00 mm |
+| 2 | 2 | 0.05 mm | 2.95 mm |
+| 3 | 3 | 0.10 mm | 2.90 mm |
+| 4 | 4 | 0.15 mm | 2.85 mm |
+| 5 | 5 | 0.20 mm | 2.80 mm |
+| 6 | 6 | 0.25 mm | 2.75 mm |
+| 7 | 7 (far right) | 0.30 mm | 2.70 mm |
 
-Allgemein: **n Löcher = Kerf von + (n − 1) × Schritt.** Jeder Schlitz ist um seinen Kerf-Wert
-schmaler gezeichnet als das Material dick ist. Schneidet der Laser genau diese Fugenbreite weg,
-ist der Schlitz danach exakt so breit wie das Material.
+In general: **n holes = kerf from + (n − 1) × step.** Each slot is drawn narrower than the material
+thickness by its kerf value. If the laser removes exactly that much, the slot ends up exactly as wide
+as the material.
 
-**Schritt für Schritt:**
+**Step by step:**
 
-1. Das Material mit dem Messschieber messen und genau diese Stärke im Dialog eintragen.
-2. Das Laser-Layout exportieren und mit deinen normalen Schneide-Einstellungen schneiden. Einen
-   Kerf-Ausgleich in der Laser-Software dabei ausschalten, sonst wird doppelt ausgeglichen.
-3. Ein Reststück desselben Materials mit sauber geschnittener Kante nacheinander in die Schlitze
-   stecken, von links (1 Loch, am lockersten) nach rechts (am strammsten).
-4. Bewerten:
-   - **zu locker:** das Stück fällt heraus oder wackelt;
-   - **passend:** es lässt sich mit leichtem Daumendruck einschieben, sitzt fest und wackelt nicht;
-   - **zu stramm:** geht nur mit Gewalt oder gar nicht hinein.
-5. Löcher unter dem passenden Schlitz zählen und den Kerf-Wert aus der Tabelle nehmen. Liegt die
-   beste Passung zwischen zwei Schlitzen, den Mittelwert der beiden nehmen.
-6. **Gegenprobe mit dem Messstreifen:** die 10 Stäbe (je 5 mm gezeichnet) herauslösen, flach und
-   ohne Lücke mit den Schnittkanten dicht aneinanderlegen und die Gesamtlänge L messen.
-   Kerf = (50 − L) / 10. Beispiel: L = 48,2 mm ergibt 0,18 mm.
-7. Der Messstreifen zeigt die reine Fugenbreite, der Kamm die Passung im echten Material. Weichen
-   beide ab, für Boxen den Wert vom Kamm nehmen: Er berücksichtigt auch Materialtoleranz und
-   verkohlte Kanten.
-8. Den Wert bei den Boxen unter **Schnittbreite (Kerf)** eintragen. Er gilt für dieses Material,
-   diese Stärke und diese Laser-Einstellungen; bei anderem Holz oder anderer Leistung neu testen.
+1. Measure the material with calipers and enter exactly that thickness in the dialog.
+2. Export the laser layout and cut it with your usual settings. Turn off any kerf compensation in the
+   laser software, or it is applied twice.
+3. Push an offcut of the same material, with a cleanly cut edge, into the slots one after another,
+   from left (1 hole, loosest) to right (tightest).
+4. Judge the fit:
+   - **too loose:** the piece falls out or wobbles;
+   - **right:** it slides in with light thumb pressure, holds firmly and does not wobble;
+   - **too tight:** it only goes in by force or not at all.
+5. Count the holes below the slot that fits and read the kerf value from the table. If the best fit
+   lies between two slots, take the average of the two.
+6. **Cross-check with the measuring strip:** take out the 10 bars (each drawn 5 mm wide), lay them flat
+   with their cut edges pressed together without gaps, and measure the total length L.
+   Kerf = (50 − L) / 10. Example: L = 48.2 mm gives 0.18 mm.
+7. The strip shows the pure kerf, the comb shows the fit in the real material. If they differ, use the
+   comb's value for boxes: it also accounts for material tolerance and charred edges.
+8. Enter the value for your boxes as **Kerf (cut width)**. It holds for this material, this thickness
+   and these laser settings; test again for other wood or other power.
 
-Passt keiner der Schlitze (alle zu locker oder alle zu stramm), den Bereich mit **Kerf von**,
-**Kerf bis** und **Schritt** verschieben und neu schneiden. Für eine feinere Abstufung den
-Schritt verkleinern, zum Beispiel 0,02 mm. Die Rückmeldung des Plugins nennt dieselbe Anleitung
-mit den Werten des erzeugten Kamms.
+If no slot fits (all too loose or all too tight), shift the range with **Kerf from**, **Kerf to** and
+**Step** and cut again. For finer steps, lower the step, for example to 0.02 mm. The plugin's reply
+gives the same instructions with the values of the comb it created.
 
-## Felder
+## Fields
 
-- **Breite / Tiefe / Höhe**: Innenmaße (wie boxes.py), oder mit *Maße sind Außenmaße* außen.
-- **Materialstärke**, **Fingerbreite** (0 = doppelte Stärke).
-- **Schnittbreite (Kerf)**: die Laserfuge. Nur das Laser-Layout wird um die halbe Fuge
-  vergrößert (Außenkonturen größer, Löcher kleiner); das 3D-Modell bleibt maßhaltig.
-- **Fächer in der Breite / Tiefe**: Fachmaße in mm, z. B. `40*3`, `30:50:30` oder `20*2:50`.
-  Sind sie gesetzt, ergeben sie Breite bzw. Tiefe (Fächer + Teiler).
-- **Teilerhöhe**: 0 = so hoch wie möglich (beim Schiebedeckel unterhalb der Schienen).
-- **Erzeugen**: 3D-Modell + Laser-Layout, nur 3D oder nur Layout.
-- **Plattenbreite**, **Abstand der Teile**: wie das Layout auf das Material verteilt wird.
-- Schiebedeckel: **Spiel**, **Höhe untere Schiene**, **Griffloch im Deckel**.
-- Scharnier: **Stiftdurchmesser** (gebohrt mit +0,2 mm), **Deckelhöhe** (0 = automatisch), **Spiel**.
+- **Width / Depth / Height**: inner sizes (as in boxes.py), or outer sizes with *Sizes are outer sizes*.
+- **Material thickness**, **Finger width** (0 = twice the thickness).
+- **Kerf (cut width)**: the laser gap. Only the laser layout grows by half the kerf (outer contours
+  larger, holes smaller); the 3D model stays true to size.
+- **Compartments across the width / depth**: compartment sizes in mm, e.g. `40*3`, `30:50:30` or
+  `20*2:50`. When set, they define the width or depth (compartments + dividers).
+- **Divider height**: 0 = as high as possible (below the rails for the sliding lid).
+- **Create**: 3D model + laser layout, 3D model only, or laser layout only.
+- **Sheet width**, **Gap between parts**: how the layout is spread over the material.
+- Sliding lid: **Clearance**, **Lower rail height**, **Grip hole** in the lid.
+- Hinged lid: **Pin diameter** (drilled +0.2 mm), **Lid height** (0 = automatic), **Clearance**.
 
-Jeder Lauf ist ein Rückgängig-Schritt. Weitere Boxen landen automatisch rechts neben den
-vorhandenen; ist der Name schon vergeben, wird nummeriert (Box, Box 2, …).
+Each run is one undo step. Further boxes are placed to the right of the existing ones automatically;
+if the name is taken, it gets a number (Box, Box 2, …).
 
-## Laser-Layout exportieren
+## Exporting the laser layout
 
-Die Skizze heißt `<Name> Laser-Layout`. Exportieren über das Kontextmenü der Skizze oder per
-Befehl `sketch.export_svg` / `sketch.export_dxf` mit `{"sketch": "Box Laser-Layout", "path": "…"}`.
-Die Konturen sind rot (Schneiden) und 1:1 in mm.
+The sketch is called `<Name> Laser layout`. Export it from the sketch's context menu or with the
+command `sketch.export_svg` / `sketch.export_dxf` and `{"sketch": "Box Laser layout", "path": "…"}`.
+The contours are red (cut) and 1:1 in mm.
 
-## Rechte
+## Permissions
 
-Das Plugin braucht die Befehlsgruppe **file**, weil `sketch.insert_svg` dort einsortiert ist. Es
-nutzt sie nur, um die erzeugten Konturen als SVG-Text in Skizzen einzufügen; es liest oder
-schreibt keine Dateien. Die Live-Vorschau im Dialog bekommt diese Gruppe von SolidCraft nicht;
-dort zeichnet das Plugin die Konturen direkt als Linienzüge (Bögen angenähert, bei sehr vielen Teilen
-ohne Löcher und Layout). **Erzeugen** baut immer exakt. Im Entwurf merkt es sich (Plugin-Daten) nur den rechten Rand seiner
-Layouts, damit die nächste Box daneben landet.
+The plugin needs the **file** command group, because `sketch.insert_svg` is filed there. It only uses
+it to insert the generated contours as SVG text into sketches; it reads and writes no files. The live
+preview in the dialog does not get this group from SolidCraft; there the plugin draws the contours
+directly as lines (arcs approximated, and with very many parts without holes and layout). **Create**
+always builds exactly. In the design it stores (plugin data) only the right edge of its layouts, so the
+next box lands beside them.
 
-## Bauen
+## Building
 
-Voraussetzungen: Rust (das Wasm-Ziel installiert `rustup` aus `laser-box-src/rust-toolchain.toml`),
-`cargo install wasm-tools`, Python 3 und `solidcraft-cli` (liegt SolidCraft bei).
+Requirements: Rust (`rustup` installs the Wasm target from `laser-box-src/rust-toolchain.toml`),
+`cargo install wasm-tools`, Python 3 and `solidcraft-cli` (ships with SolidCraft).
 
 ```sh
-./build.sh                                          # baut dist/laser-box.zip
-solidcraft-cli plugin check laser-box
-solidcraft-cli plugin test laser-box --require-cases
-(cd laser-box-src && cargo test --release)          # Kerf-Versatz
+./build.sh                                          # builds dist/laser-box.zip and dist/laser-box-en.zip
+solidcraft-cli plugin check laser-box && solidcraft-cli plugin test laser-box --require-cases
+solidcraft-cli plugin check laser-box-en && solidcraft-cli plugin test laser-box-en --require-cases
+(cd laser-box-src && cargo test --release)          # kerf offset
 ```
 
-`cargo run --bin plan -- box '{"typ":"offen","faecher_x":"40*3"}'` (in `laser-box-src`) schreibt
-ein `solidcraft-cli run`-Skript (`script.json`) und das Layout (`layout.svg`), ganz ohne SolidCraft-GUI.
+The language is the Cargo feature `en`: every text in `laser-box-src` sits side by side as
+`t!("deutsch", "english")`, and `gen_manifest.py all` writes both `plugin.json` files.
 
-Die CI baut und testet jeden Push. Ein Release entsteht so: Version in `gen_manifest.py` und
-`laser-box-src/Cargo.toml` erhöhen, `CHANGELOG.md` ergänzen, dann `git tag v<version> && git push --tags`.
+`cargo run --bin plan --features en -- box '{"typ":"offen","faecher_x":"40*3"}'` (in `laser-box-src`)
+writes a `solidcraft-cli run` script (`script.json`) and the layout (`layout.svg`), without the SolidCraft GUI.
 
-## Aufbau
+CI builds and tests every push. To release: raise the version in `gen_manifest.py` and
+`laser-box-src/Cargo.toml`, add to `CHANGELOG.md`, then `git tag v<version> && git push --tags`.
+The release carries both zips.
 
-| Pfad | Inhalt |
+## Layout of the repository
+
+| Path | Contents |
 |---|---|
-| `laser-box/` | das Paket: `plugin.json` (aus `gen_manifest.py`), Icon, Vorschaubilder, Testfälle |
-| `laser-box-src/src/geom.rs` | Konturen aus Linien und Bögen, Kerf-Versatz, SVG |
-| `laser-box-src/src/panel.rs` | Platten mit Zinkenkanten, Ecken, Löchern, Lage im Raum |
-| `laser-box-src/src/boxes.rs` | die Boxtypen, Fächer und der Kerftest |
-| `laser-box-src/src/plan.rs` | Formularwerte → SolidCraft-Befehle (Skizze, SVG-Import, Extrusion) |
-| `laser-box-src/src/lib.rs` | die Wasm-Komponente (WIT `craft:plugin@0.2.0`) |
+| `laser-box/` | the German package: `plugin.json` (from `gen_manifest.py`), icon, preview pictures, test cases |
+| `laser-box-en/` | the English package: `plugin.json` and test cases; `build.sh` copies icon and pictures |
+| `laser-box-src/src/i18n.rs` | language switch (`t!`), number format and English reply keys |
+| `laser-box-src/src/geom.rs` | contours of lines and arcs, kerf offset, SVG |
+| `laser-box-src/src/panel.rs` | panels with finger-joint edges, corners, holes, position in space |
+| `laser-box-src/src/boxes.rs` | the box types, compartments and the kerf test |
+| `laser-box-src/src/plan.rs` | form values → SolidCraft commands (sketch, SVG import, extrusion) |
+| `laser-box-src/src/lib.rs` | the Wasm component (WIT `craft:plugin@0.2.0`) |
 
-## Lizenz
+## License
 
-MIT oder Apache-2.0, nach Wahl.
+MIT or Apache-2.0, at your option.

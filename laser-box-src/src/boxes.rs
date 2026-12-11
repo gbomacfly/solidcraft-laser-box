@@ -53,15 +53,15 @@ pub fn parse_sections(s: &str) -> Result<Vec<f64>, String> {
             continue;
         }
         let (v, n) = match part.split_once(['*', 'x', 'X']) {
-            Some((a, b)) => (a.trim(), b.trim().parse::<usize>().map_err(|_| format!("„{part}“: Anzahl nach * ist keine ganze Zahl"))?),
+            Some((a, b)) => (a.trim(), b.trim().parse::<usize>().map_err(|_| t!(format!("„{part}“: Anzahl nach * ist keine ganze Zahl"), format!("\"{part}\": the count after * is not a whole number")))?),
             None => (part, 1),
         };
-        let v: f64 = v.replace(',', ".").parse().map_err(|_| format!("„{part}“ ist keine Zahl"))?;
+        let v: f64 = v.replace(',', ".").parse().map_err(|_| t!(format!("„{part}“ ist keine Zahl"), format!("\"{part}\" is not a number")))?;
         if !(v > 0.0) {
-            return Err(format!("„{part}“: Fachmaße müssen größer als 0 sein"));
+            return Err(t!(format!("„{part}“: Fachmaße müssen größer als 0 sein"), format!("\"{part}\": compartment sizes must be greater than 0")));
         }
         if n == 0 || n > 50 {
-            return Err(format!("„{part}“: Anzahl muss zwischen 1 und 50 liegen"));
+            return Err(t!(format!("„{part}“: Anzahl muss zwischen 1 und 50 liegen"), format!("\"{part}\": the count must be between 1 and 50")));
         }
         out.extend(std::iter::repeat_n(v, n));
     }
@@ -241,7 +241,7 @@ fn add_dividers(w: &mut Walls, x: f64, y: f64, hd: f64, t: f64, f: f64, xs: &[f6
     let half = hd / 2.0;
     // Teiler parallel zu X (trennen in Y-Richtung), Positionen ys
     for (j, &yj) in ys.iter().enumerate() {
-        let mut pn = Panel::new(&format!("Teiler X{}", j + 1), x, hd, t, Place { o: v3(0.0, yj, 0.0), u: X, v: Z, w: Y });
+        let mut pn = Panel::new(&format!("{} X{}", t!("Teiler", "Divider"), j + 1), x, hd, t, Place { o: v3(0.0, yj, 0.0), u: X, v: Z, w: Y });
         let (be, tabs) = divider_bottom(x, xs, t, f, 0.0, w.bottom.is_some());
         pn.edges[0] = be;
         pn.edges[1] = if w.right.is_some() { ds.edge(false, false, t) } else { Edge::plain(hd, 0.0) };
@@ -261,7 +261,7 @@ fn add_dividers(w: &mut Walls, x: f64, y: f64, hd: f64, t: f64, f: f64, xs: &[f6
     }
     // Teiler parallel zu Y, Positionen xs
     for (i, &xi) in xs.iter().enumerate() {
-        let mut pn = Panel::new(&format!("Teiler Y{}", i + 1), y, hd, t, Place { o: v3(xi, 0.0, 0.0), u: Y, v: Z, w: X });
+        let mut pn = Panel::new(&format!("{} Y{}", t!("Teiler", "Divider"), i + 1), y, hd, t, Place { o: v3(xi, 0.0, 0.0), u: Y, v: Z, w: X });
         let (be, tabs) = divider_bottom(y, ys, t, f, -half, w.bottom.is_some());
         pn.edges[0] = be;
         pn.edges[1] = if w.back.is_some() { ds.edge(false, false, t) } else { Edge::plain(hd, 0.0) };
@@ -287,34 +287,53 @@ fn r2(v: f64) -> f64 {
 
 /// Schritt-für-Schritt-Anleitung zum Kerftest, mit den Werten dieses Kamms.
 fn anleitung(t: f64, ks: &[f64], strip: bool) -> Vec<String> {
+    use crate::i18n::num2;
     let n = ks.len();
-    let fmt = |v: f64| format!("{v:.2}").replace('.', ",");
     let tabelle: Vec<String> = ks
         .iter()
         .enumerate()
-        .map(|(i, k)| format!("{} {} = Kerf {} mm", i + 1, if i == 0 { "Loch" } else { "Löcher" }, fmt(*k)))
+        .map(|(i, k)| {
+            let holes = if i == 0 { t!("Loch", "hole") } else { t!("Löcher", "holes") };
+            format!("{} {holes} = Kerf {} mm", i + 1, num2(*k))
+        })
         .collect();
-    let mut a = vec![
-        format!("1. Material vorher mit dem Messschieber messen und genau diese Stärke ({} mm) eintragen; der Test misst die Passung in genau diesem Material.", fmt(t)),
-        "2. Das Laser-Layout als SVG/DXF exportieren und mit deinen normalen Schneide-Einstellungen schneiden. Einen Kerf-Ausgleich in der Laser-Software dabei AUSschalten, sonst wird doppelt ausgeglichen.".to_string(),
-        format!(
-            "3. Der Prüfkamm hat oben {n} Schlitze. Jeder ist für einen anderen Kerf-Wert gezeichnet: Schlitz 1 (links) in voller Materialstärke, jeder weitere etwas schmaler. Nach dem Schneiden sind sie dadurch unterschiedlich stramm."
-        ),
-        format!(
-            "4. Die kleinen Löcher unter jedem Schlitz sind nur eine Nummerierung zum Abzählen, sie haben keine Funktion: {}.",
-            tabelle.join(", ")
-        ),
-        format!("5. Ein Reststück desselben Materials mit sauber geschnittener Kante nacheinander in die Schlitze stecken, von links (1 Loch, am lockersten) nach rechts ({n} Löcher, am strammsten)."),
-        "6. Bewerten: zu locker = das Stück fällt heraus oder wackelt. Passend = es lässt sich mit leichtem Daumendruck einschieben, sitzt fest und wackelt nicht. Zu stramm = geht nur mit Gewalt oder gar nicht hinein.".to_string(),
-        "7. Den Kerf-Wert des passenden Schlitzes aus der Liste in Schritt 4 nehmen. Liegt die beste Passung zwischen zwei Schlitzen (einer etwas zu locker, der nächste etwas zu stramm), den Mittelwert der beiden nehmen.".to_string(),
-    ];
+    let tab = tabelle.join(", ");
+    let th = num2(t);
+    let mut a: Vec<String> = if crate::i18n::EN {
+        vec![
+            format!("1. Measure the material with calipers first and enter exactly that thickness ({th} mm); the test checks the fit in exactly this material."),
+            "2. Export the laser layout as SVG/DXF and cut it with your normal cutting settings. Turn any kerf compensation in the laser software OFF, or it is compensated twice.".to_string(),
+            format!("3. The test comb has {n} slots along its top. Each is drawn for a different kerf value: slot 1 (left) at the full material thickness, each next one a little narrower. After cutting they are therefore tight to a different degree."),
+            format!("4. The small holes under each slot are only a numbering to count, they have no other purpose: {tab}."),
+            format!("5. Push an offcut of the same material with a cleanly cut edge into the slots one after another, from the left (1 hole, loosest) to the right ({n} holes, tightest)."),
+            "6. Judge the fit: too loose = the piece falls out or wobbles. Right = it slides in with light thumb pressure, holds and does not wobble. Too tight = it only goes in by force or not at all.".to_string(),
+            "7. Take the kerf value of the slot that fits from the list in step 4. If the best fit lies between two slots (one a little loose, the next a little tight), take the average of the two.".to_string(),
+        ]
+    } else {
+        vec![
+            format!("1. Material vorher mit dem Messschieber messen und genau diese Stärke ({th} mm) eintragen; der Test misst die Passung in genau diesem Material."),
+            "2. Das Laser-Layout als SVG/DXF exportieren und mit deinen normalen Schneide-Einstellungen schneiden. Einen Kerf-Ausgleich in der Laser-Software dabei AUSschalten, sonst wird doppelt ausgeglichen.".to_string(),
+            format!("3. Der Prüfkamm hat oben {n} Schlitze. Jeder ist für einen anderen Kerf-Wert gezeichnet: Schlitz 1 (links) in voller Materialstärke, jeder weitere etwas schmaler. Nach dem Schneiden sind sie dadurch unterschiedlich stramm."),
+            format!("4. Die kleinen Löcher unter jedem Schlitz sind nur eine Nummerierung zum Abzählen, sie haben keine Funktion: {tab}."),
+            format!("5. Ein Reststück desselben Materials mit sauber geschnittener Kante nacheinander in die Schlitze stecken, von links (1 Loch, am lockersten) nach rechts ({n} Löcher, am strammsten)."),
+            "6. Bewerten: zu locker = das Stück fällt heraus oder wackelt. Passend = es lässt sich mit leichtem Daumendruck einschieben, sitzt fest und wackelt nicht. Zu stramm = geht nur mit Gewalt oder gar nicht hinein.".to_string(),
+            "7. Den Kerf-Wert des passenden Schlitzes aus der Liste in Schritt 4 nehmen. Liegt die beste Passung zwischen zwei Schlitzen (einer etwas zu locker, der nächste etwas zu stramm), den Mittelwert der beiden nehmen.".to_string(),
+        ]
+    };
     if strip {
-        a.push("8. Gegenprobe mit dem Messstreifen: die 10 Stäbe (je 5 mm gezeichnet) herauslösen, flach und ohne Lücke mit den Schnittkanten dicht aneinanderlegen und die Gesamtlänge L mit dem Messschieber messen. Kerf = (50 − L) / 10. Beispiel: L = 48,2 mm → Kerf = 0,18 mm.".to_string());
-        a.push("9. Der Messstreifen zeigt die reine Breite der Laserfuge, der Kamm die Passung im echten Material. Weichen beide ab, für Boxen den Wert vom Kamm nehmen; er berücksichtigt auch Materialtoleranz und verkohlte Kanten.".to_string());
+        a.push(t!(
+            "8. Gegenprobe mit dem Messstreifen: die 10 Stäbe (je 5 mm gezeichnet) herauslösen, flach und ohne Lücke mit den Schnittkanten dicht aneinanderlegen und die Gesamtlänge L mit dem Messschieber messen. Kerf = (50 − L) / 10. Beispiel: L = 48,2 mm → Kerf = 0,18 mm.",
+            "8. Cross-check with the measuring strip: take out the 10 bars (each drawn 5 mm wide), lay them flat with their cut edges pressed together without gaps, and measure the total length L with calipers. Kerf = (50 − L) / 10. Example: L = 48.2 mm → kerf = 0.18 mm."
+        ).to_string());
+        a.push(t!(
+            "9. Der Messstreifen zeigt die reine Breite der Laserfuge, der Kamm die Passung im echten Material. Weichen beide ab, für Boxen den Wert vom Kamm nehmen; er berücksichtigt auch Materialtoleranz und verkohlte Kanten.",
+            "9. The measuring strip shows the pure width of the laser cut, the comb shows the fit in the real material. If they differ, use the comb's value for boxes; it also accounts for material tolerance and charred edges."
+        ).to_string());
     }
-    a.push(format!(
-        "{}. Den gefundenen Wert bei den Boxen im Feld „Schnittbreite (Kerf)“ eintragen. Gilt für dieses Material, diese Stärke und diese Laser-Einstellungen; bei anderem Holz oder anderer Leistung neu testen.",
-        a.len() + 1
+    let last = a.len() + 1;
+    a.push(t!(
+        format!("{last}. Den gefundenen Wert bei den Boxen im Feld „Schnittbreite (Kerf)“ eintragen. Gilt für dieses Material, diese Stärke und diese Laser-Einstellungen; bei anderem Holz oder anderer Leistung neu testen."),
+        format!("{last}. Enter the value you found in the boxes' \"Kerf (cut width)\" field. It applies to this material, this thickness and these laser settings; test again for other wood or other power.")
     ));
     a
 }
@@ -324,18 +343,18 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
     let t = pr.t;
     let (a, b, st) = (pr.kerf_from, pr.kerf_to, pr.kerf_step);
     if !(a >= 0.0 && b >= a && b <= 1.0) {
-        return Err("Kerf-Bereich: 0 ≤ von ≤ bis ≤ 1 mm".into());
+        return Err(t!("Kerf-Bereich: 0 ≤ von ≤ bis ≤ 1 mm", "Kerf range: 0 ≤ from ≤ to ≤ 1 mm").into());
     }
     if !(st >= 0.005) {
-        return Err("Kerf-Schritt muss mindestens 0,005 mm sein".into());
+        return Err(t!("Kerf-Schritt muss mindestens 0,005 mm sein", "The kerf step must be at least 0.005 mm").into());
     }
     let n = ((b - a) / st + 1e-6).floor() as usize + 1;
     if !(2..=12).contains(&n) {
-        return Err(format!("Der Bereich ergibt {n} Schlitze; erlaubt sind 2 bis 12 (Schritt anpassen)"));
+        return Err(t!(format!("Der Bereich ergibt {n} Schlitze; erlaubt sind 2 bis 12 (Schritt anpassen)"), format!("The range gives {n} slots; 2 to 12 are allowed (adjust the step)")));
     }
     let ks: Vec<f64> = (0..n).map(|i| ((a + st * i as f64) * 1000.0).round() / 1000.0).collect();
     if t - ks[n - 1] < 0.2 {
-        return Err("Der größte Kerf-Wert ist für diese Materialstärke zu groß".into());
+        return Err(t!("Der größte Kerf-Wert ist für diese Materialstärke zu groß", "The largest kerf value is too large for this material thickness").into());
     }
     let pitch = (t + 6.0).max(8.0);
     let m = 6.0;
@@ -362,18 +381,18 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
     }
     let comb = Shape { outer: Contour { nodes }, holes: vec![], circles, lines: vec![] };
     let flat = |o: crate::panel::V3| Place { o, u: X, v: Y, w: Z };
-    let mut comb_panel = Panel::plate("Kerf-Kamm", w, h, t, flat(v3(0.0, 0.0, 0.0)));
+    let mut comb_panel = Panel::plate(t!("Kerf-Kamm", "Kerf comb"), w, h, t, flat(v3(0.0, 0.0, 0.0)));
     comb_panel.custom = Some(comb.clone());
     let mut panels = vec![comb_panel];
-    let mut layout = vec![("Kerf-Kamm".to_string(), comb)];
+    let mut layout = vec![(t!("Kerf-Kamm", "Kerf comb").to_string(), comb)];
     let (bw, bh, nb) = (5.0, 15.0, 10usize);
     if pr.strip {
         let x0 = w + 5.0;
         for i in 0..nb {
-            panels.push(Panel::plate(&format!("Messstab {}", i + 1), bw, bh, t, flat(v3(x0 + bw * i as f64, 0.0, 0.0))));
+            panels.push(Panel::plate(&format!("{} {}", t!("Messstab", "Measuring bar"), i + 1), bw, bh, t, flat(v3(x0 + bw * i as f64, 0.0, 0.0))));
         }
         let lines = (1..nb).map(|i| (p(bw * i as f64, 0.0), p(bw * i as f64, bh))).collect();
-        layout.push(("Messstreifen".to_string(), Shape { outer: rect(0.0, 0.0, bw * nb as f64, bh), holes: vec![], circles: vec![], lines }));
+        layout.push((t!("Messstreifen", "Measuring strip").to_string(), Shape { outer: rect(0.0, 0.0, bw * nb as f64, bh), holes: vec![], circles: vec![], lines }));
     }
     let slots: Vec<Value> = ks.iter().enumerate().map(|(i, k)| json!({"schlitz": i + 1, "punkte": i + 1, "kerf_mm": k, "gezeichnete_breite_mm": r2(t - k)})).collect();
     let info = json!({
@@ -388,14 +407,14 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
 pub fn build(pr: &Params) -> Result<Built, String> {
     let t = pr.t;
     if !(t >= 0.5 && t <= 20.0) {
-        return Err("Materialstärke muss zwischen 0,5 und 20 mm liegen".into());
+        return Err(t!("Materialstärke muss zwischen 0,5 und 20 mm liegen", "Material thickness must be between 0.5 and 20 mm").into());
     }
     if pr.kind == Kind::KerfTest {
         return kerf_test(pr);
     }
     let f = if pr.finger > 0.0 { pr.finger } else { 2.0 * t };
     if f < t {
-        return Err("Fingerbreite sollte mindestens so groß wie die Materialstärke sein".into());
+        return Err(t!("Fingerbreite sollte mindestens so groß wie die Materialstärke sein", "The finger width should be at least the material thickness").into());
     }
     let c = pr.clearance.max(0.0);
     // Außen- in Innenmaße umrechnen
@@ -417,21 +436,21 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     }
     let min = 3.0 * t;
     if x < min || y < min || h < min {
-        return Err(format!(
-            "Innenmaße {:.1} × {:.1} × {:.1} mm sind zu klein für {t} mm Material (mindestens {min:.1} mm)",
-            x, y, h
+        return Err(t!(
+            format!("Innenmaße {:.1} × {:.1} × {:.1} mm sind zu klein für {t} mm Material (mindestens {min:.1} mm)", x, y, h),
+            format!("Inner size {:.1} × {:.1} × {:.1} mm is too small for {t} mm material (at least {min:.1} mm)", x, y, h)
         ));
     }
     if x > 5000.0 || y > 5000.0 || h > 5000.0 {
-        return Err("Maße über 5 m werden nicht unterstützt".into());
+        return Err(t!("Maße über 5 m werden nicht unterstützt", "Sizes above 5 m are not supported").into());
     }
     let xs = divider_positions(&pr.sx, t);
     let ys = divider_positions(&pr.sy, t);
     if xs.len() + ys.len() > 30 {
-        return Err("Höchstens 30 Teiler".into());
+        return Err(t!("Höchstens 30 Teiler", "At most 30 dividers").into());
     }
 
-    let names_body: [&'static str; 6] = ["Boden", "Deckel", "Vorne", "Hinten", "Links", "Rechts"];
+    let names_body: [&'static str; 6] = t!(["Boden", "Deckel", "Vorne", "Hinten", "Links", "Rechts"], ["Bottom", "Top", "Front", "Back", "Left", "Right"]);
     let mut panels: Vec<Panel> = Vec::new();
     let mut info = json!({
         "typ": match pr.kind { Kind::Closed => "geschlossen", Kind::Open => "offen", Kind::Sliding => "schiebedeckel", Kind::Hinge => "scharnier", Kind::KerfTest => "kerftest" },
@@ -465,7 +484,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
                             a.x < gb.x + t && b.x > ga.x - t && a.y < gb.y + t && b.y > ga.y - t
                         });
                         if clash {
-                            info["hinweis"] = json!("Griffloch entfällt: es würde einen Teiler-Schlitz in der Vorderwand schneiden.");
+                            info["hinweis"] = json!(t!("Griffloch entfällt: es würde einen Teiler-Schlitz in der Vorderwand schneiden.", "No grip hole: it would cut through a divider slot in the front wall."));
                         } else {
                             fr.holes.push(g);
                             info["griffloch_mm"] = json!([r2(gl), r2(gh)]);
@@ -481,9 +500,9 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             let hr = if pr.rail_h > 0.0 { pr.rail_h } else { 2.0 * t };
             let zl = h - hu - t - c; // Unterkante des Deckels
             if zl - hr < t {
-                return Err(format!(
-                    "Für Schiebedeckel ist die Box zu niedrig: Innenhöhe mindestens {:.1} mm",
-                    hu + t + c + hr + t
+                return Err(t!(
+                    format!("Für Schiebedeckel ist die Box zu niedrig: Innenhöhe mindestens {:.1} mm", hu + t + c + hr + t),
+                    format!("The box is too low for a sliding lid: inner height at least {:.1} mm", hu + t + c + hr + t)
                 ));
             }
             let cfg = BoxCfg {
@@ -501,7 +520,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             // Deckel
             let lw = x - c;
             let ll = y + t - c;
-            let mut lid = Panel::plate("Schiebedeckel", lw, ll, t, Place { o: v3(c / 2.0, -t, zl), u: X, v: Y, w: Z });
+            let mut lid = Panel::plate(t!("Schiebedeckel", "Sliding lid"), lw, ll, t, Place { o: v3(c / 2.0, -t, zl), u: X, v: Y, w: Z });
             if pr.grip {
                 let gh = 12.0_f64.min(ll * 0.25);
                 let gl = 30.0_f64.min(lw * 0.5).max(gh);
@@ -511,28 +530,28 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             }
             panels.push(lid);
             // Schienen (geleimt)
-            for (name, z0, hh) in [("unten", zl - hr, hr), ("oben", h - hu, hu)] {
-                panels.push(Panel::plate(&format!("Schiene {name} links"), y, hh, t, Place { o: v3(0.0, 0.0, z0), u: Y, v: Z, w: X }));
-                panels.push(Panel::plate(&format!("Schiene {name} rechts"), y, hh, t, Place { o: v3(x, 0.0, z0), u: Y, v: Z, w: X.mul(-1.0) }));
-                panels.push(Panel::plate(&format!("Schiene {name} hinten"), x - 2.0 * t, hh, t, Place { o: v3(t, y, z0), u: X, v: Z, w: Y.mul(-1.0) }));
+            for (name, z0, hh) in [(t!("unten", "lower"), zl - hr, hr), (t!("oben", "upper"), h - hu, hu)] {
+                panels.push(Panel::plate(&t!(format!("Schiene {name} links"), format!("Rail {name} left")), y, hh, t, Place { o: v3(0.0, 0.0, z0), u: Y, v: Z, w: X }));
+                panels.push(Panel::plate(&t!(format!("Schiene {name} rechts"), format!("Rail {name} right")), y, hh, t, Place { o: v3(x, 0.0, z0), u: Y, v: Z, w: X.mul(-1.0) }));
+                panels.push(Panel::plate(&t!(format!("Schiene {name} hinten"), format!("Rail {name} back")), x - 2.0 * t, hh, t, Place { o: v3(t, y, z0), u: X, v: Z, w: Y.mul(-1.0) }));
             }
             info["deckel_mm"] = json!([r2(lw), r2(ll)]);
-            info["hinweis"] = json!("Schienen innen an die Wände leimen: untere Schienen tragen den Deckel, obere halten ihn. Der Deckel wird über die niedrigere Vorderwand eingeschoben.");
+            info["hinweis"] = json!(t!("Schienen innen an die Wände leimen: untere Schienen tragen den Deckel, obere halten ihn. Der Deckel wird über die niedrigere Vorderwand eingeschoben.", "Glue the rails to the inside of the walls: the lower rails carry the lid, the upper ones hold it down. The lid slides in over the lower front wall."));
         }
         Kind::Hinge => {
             let d = pr.pin;
             if !(d >= 1.0 && d <= 3.0 * t + 10.0) {
-                return Err("Stiftdurchmesser muss mindestens 1 mm sein".into());
+                return Err(t!("Stiftdurchmesser muss mindestens 1 mm sein", "The pin diameter must be at least 1 mm").into());
             }
             let rl = d / 2.0 + (0.75 * t).max(2.5); // Radius Lagerauge
             let hl_min = t + 2.0 * rl + c + 0.5;
             let hl = if pr.lid_h > 0.0 { pr.lid_h } else { hl_min.max(15.0) };
             if hl < hl_min {
-                return Err(format!("Deckelhöhe muss für {d} mm Stift mindestens {:.1} mm sein", hl_min));
+                return Err(t!(format!("Deckelhöhe muss für {d} mm Stift mindestens {:.1} mm sein", hl_min), format!("With a {d} mm pin the lid height must be at least {:.1} mm", hl_min)));
             }
             let hlid = hl - t; // Wangenhöhe unter der Deckelplatte
             if hlid > h {
-                return Err("Deckelhöhe darf nicht größer als die Box sein".into());
+                return Err(t!("Deckelhöhe darf nicht größer als die Box sein", "The lid must not be taller than the box").into());
             }
             let zp = h - hlid + rl; // Drehpunkt (lokal)
             let g = d / 2.0 + c + 0.5; // Drehpunkt hinter der Rückwand
@@ -572,7 +591,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
                 x: xl, y: yl, h: hlid, t, f,
                 bottom: true, top: false, front: true, back: false, left: true, right: true,
                 front_h: hlid, back_forced: vec![],
-                names: ["Deckel", "-", "Deckel vorne", "-", "Deckel-Wange links", "Deckel-Wange rechts"],
+                names: t!(["Deckel", "-", "Deckel vorne", "-", "Deckel-Wange links", "Deckel-Wange rechts"], ["Lid", "-", "Lid front", "-", "Lid cheek left", "Lid cheek right"]),
             };
             let mut lw = walls(&lcfg);
             for cheek in [lw.left.as_mut(), lw.right.as_mut()].into_iter().flatten() {
@@ -589,7 +608,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
                 "durchmesser_mm": d,
                 "bohrung_mm": r2(d + 0.2),
                 "laenge_mm": r2(x + 4.0 * t + 2.0 * c),
-                "hinweis": "Ein durchgehender Stift (z. B. Rundstab, Filament oder Gewindestange) hinter der Rückwand durch Wangen und Lageraugen, oder zwei kurze Stifte je Seite."
+                "hinweis": t!("Ein durchgehender Stift (z. B. Rundstab, Filament oder Gewindestange) hinter der Rückwand durch Wangen und Lageraugen, oder zwei kurze Stifte je Seite.", "One pin through cheeks and lugs behind the back wall (e.g. dowel, filament or threaded rod), or two short pins, one per side.")
             });
             info["deckelhoehe_mm"] = json!(r2(hl));
         }

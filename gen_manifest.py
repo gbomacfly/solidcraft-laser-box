@@ -1,162 +1,236 @@
-import json, os
+"""Writes plugin.json for both packages: laser-box (German) and laser-box-en (English).
+
+SolidCraft has no translation fields for plugin manifests and does not tell plugins the app
+language, so each language is its own package. Usage: python3 gen_manifest.py [de|en|all]
+"""
+import json, os, sys
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.3.2"
+VERSION = "0.4.0"
+REPO = "gbomacfly/solidcraft-laser-box"
+
+LANG = "de"
+
+
+def T(de, en):
+    return en if LANG == "en" else de
+
 
 def mm(title, default, minimum=None, maximum=None, section=None, desc=None, when=None):
     d = {"type": "number", "title": title, "default": default, "minimum": minimum, "maximum": maximum,
          "unit": "mm", "x-solidcraft-section": section, "description": desc, "x-solidcraft-visible-when": when}
     return {k: v for k, v in d.items() if v is not None}
 
+
 BOX = {"not": {"field": "typ", "eq": "kerftest"}}
+
+
 def only(*types):
     return {"field": "typ", "in": list(types)} if len(types) > 1 else {"field": "typ", "eq": types[0]}
 
-TYPES = [
-    ("geschlossen", "Geschlossene Box"),
-    ("offen", "Offene Box / Schublade"),
-    ("schiebedeckel", "Box mit Schiebedeckel"),
-    ("scharnier", "Box mit Scharnierdeckel"),
-    ("kerftest", "Kerftest (Prüfkamm + Messstreifen)"),
-]
 
-props = {
-    "typ": {"type": "string", "title": "Was bauen?", "default": "geschlossen",
-            "oneOf": [{"const": c, "title": t, "x-solidcraft-swatch": f"pictures/{c}.png"} for c, t in TYPES]},
-    "name": {"type": "string", "title": "Name", "default": "Box", "maxLength": 40,
-             "description": "Vorsilbe für Körper und Skizzen; ist sie schon vergeben, wird nummeriert.",
-             "x-solidcraft-defaults": [{"when": only("kerftest"), "value": "Kerftest"}]},
-    "breite": mm("Breite (X)", 100, 6, 2000, "Maße", when=BOX),
-    "tiefe": mm("Tiefe (Y)", 80, 6, 2000, "Maße", when=BOX),
-    "hoehe": mm("Höhe (Z)", 60, 6, 2000, "Maße", when=BOX),
-    "aussenmasse": {"type": "boolean", "title": "Maße sind Außenmaße", "default": False, "x-solidcraft-section": "Maße",
-                    "description": "Aus: Breite, Tiefe und Höhe sind der nutzbare Innenraum (wie boxes.py).",
-                    "x-solidcraft-visible-when": BOX},
-    "staerke": mm("Materialstärke", 3, 0.5, 20, "Material & Zinken"),
-    "fingerbreite": mm("Fingerbreite", 0, 0, 200, "Material & Zinken", "0 = doppelte Materialstärke", BOX),
-    "kerf": mm("Schnittbreite (Kerf)", 0.2, 0, 1, "Material & Zinken",
-               "Breite der Laserfuge; mit dem Kerftest ermitteln. Nur das Laser-Layout wird um die halbe Fuge vergrößert, das 3D-Modell bleibt maßhaltig.", BOX),
-    "faecher_x": {"type": "string", "title": "Fächer in der Breite", "default": "", "maxLength": 200, "x-solidcraft-section": "Fächer",
-                  "description": "Fachbreiten in mm, z. B. 40*3 oder 30:50:30. Leer = keine Teiler. Ersetzt die Breite.",
-                  "x-solidcraft-visible-when": BOX},
-    "faecher_y": {"type": "string", "title": "Fächer in der Tiefe", "default": "", "maxLength": 200, "x-solidcraft-section": "Fächer",
-                  "description": "Fachtiefen in mm, z. B. 25*4. Leer = keine Teiler. Ersetzt die Tiefe.",
-                  "x-solidcraft-visible-when": BOX},
-    "teilerhoehe": mm("Teilerhöhe", 0, 0, 2000, "Fächer", "0 = so hoch wie möglich", BOX),
-    "griffloch": {"type": "boolean", "title": "Griffloch", "default": False, "x-solidcraft-section": "Deckel & Extras",
-                  "description": "Offene Box: in der Vorderwand. Schiebedeckel: im Deckel.",
-                  "x-solidcraft-visible-when": only("offen", "schiebedeckel"),
-                  "x-solidcraft-defaults": [{"when": only("schiebedeckel"), "value": True}]},
-    "spiel": mm("Spiel", 0.5, 0, 3, "Deckel & Extras", "Luft zwischen Deckel und Schienen bzw. Box", only("schiebedeckel", "scharnier")),
-    "schienenhoehe": mm("Höhe untere Schiene", 0, 0, 100, "Deckel & Extras", "0 = doppelte Materialstärke", only("schiebedeckel")),
-    "stift": mm("Stiftdurchmesser", 3, 1, 20, "Deckel & Extras", "Rundstab, Filament, Schraube; gebohrt wird mit +0,2 mm", only("scharnier")),
-    "deckelhoehe": mm("Deckelhöhe", 0, 0, 500, "Deckel & Extras", "Gesamthöhe des Deckels; 0 = automatisch (mind. 15 mm)", only("scharnier")),
-    "kerf_von": mm("Kerf von", 0.0, 0, 1, "Kerftest", "Kerf-Wert von Schlitz 1 (1 Loch darunter)", only("kerftest")),
-    "kerf_bis": mm("Kerf bis", 0.3, 0, 1, "Kerftest", "Kerf-Wert des letzten Schlitzes (meiste Löcher)", only("kerftest")),
-    "kerf_schritt": mm("Schritt", 0.05, 0.005, 1, "Kerftest", "Kerf-Unterschied von Schlitz zu Schlitz; jedes Loch mehr = ein Schritt mehr. 2 bis 12 Schlitze", only("kerftest")),
-    "messstreifen": {"type": "boolean", "title": "Messstreifen (10 × 5 mm)", "default": True, "x-solidcraft-section": "Kerftest",
-                     "description": "Stäbe zusammenschieben, Länge L messen: Kerf = (50 − L) / 10",
-                     "x-solidcraft-visible-when": only("kerftest")},
-    "ausgabe": {"type": "string", "title": "Erzeugen", "default": "beides", "x-solidcraft-section": "Ausgabe", "oneOf": [
-        {"const": "beides", "title": "3D-Modell + Laser-Layout"},
-        {"const": "3d", "title": "Nur 3D-Modell"},
-        {"const": "laser", "title": "Nur Laser-Layout"}]},
-    "plattenbreite": mm("Plattenbreite", 400, 20, 5000, "Ausgabe", "Breite des Materials, auf das das Layout verteilt wird"),
-    "abstand": mm("Abstand der Teile", 3, 0, 50, "Ausgabe"),
-}
+def build():
+    S_DIM = T("Maße", "Size")
+    S_MAT = T("Material & Zinken", "Material & fingers")
+    S_DIV = T("Fächer", "Compartments")
+    S_LID = T("Deckel & Extras", "Lid & extras")
+    S_KERF = T("Kerftest", "Kerf test")
+    S_OUT = T("Ausgabe", "Output")
+    help_url = f"https://github.com/{REPO}" + T("/blob/main/README.de.md#kerftest", "#kerf-test")
 
-HELP = "https://github.com/gbomacfly/solidcraft-laser-box#kerftest"
-for key in ("kerf", "kerf_von", "kerf_bis", "kerf_schritt", "messstreifen"):
-    props[key]["x-solidcraft-help"] = HELP
+    types = [
+        ("geschlossen", T("Geschlossene Box", "Closed box")),
+        ("offen", T("Offene Box / Schublade", "Open box / drawer")),
+        ("schiebedeckel", T("Box mit Schiebedeckel", "Box with sliding lid")),
+        ("scharnier", T("Box mit Scharnierdeckel", "Box with hinged lid")),
+        ("kerftest", T("Kerftest (Prüfkamm + Messstreifen)", "Kerf test (test comb + measuring strip)")),
+    ]
 
-def matches(cond, t):
-    if cond is None:
-        return True
-    if "not" in cond:
-        return not matches(cond["not"], t)
-    if "eq" in cond:
-        return t == cond["eq"]
-    if "in" in cond:
-        return t in cond["in"]
-    raise ValueError(cond)
+    props = {
+        "typ": {"type": "string", "title": T("Was bauen?", "What to build?"), "default": "geschlossen",
+                "oneOf": [{"const": c, "title": t, "x-solidcraft-swatch": f"pictures/{c}.png"} for c, t in types]},
+        "name": {"type": "string", "title": "Name", "default": "Box", "maxLength": 40,
+                 "description": T("Vorsilbe für Körper und Skizzen; ist sie schon vergeben, wird nummeriert.",
+                                  "Prefix for bodies and sketches; numbered when already taken."),
+                 "x-solidcraft-defaults": [{"when": only("kerftest"), "value": T("Kerftest", "Kerf test")}]},
+        "breite": mm(T("Breite (X)", "Width (X)"), 100, 6, 2000, S_DIM, when=BOX),
+        "tiefe": mm(T("Tiefe (Y)", "Depth (Y)"), 80, 6, 2000, S_DIM, when=BOX),
+        "hoehe": mm(T("Höhe (Z)", "Height (Z)"), 60, 6, 2000, S_DIM, when=BOX),
+        "aussenmasse": {"type": "boolean", "title": T("Maße sind Außenmaße", "Sizes are outer sizes"), "default": False,
+                        "x-solidcraft-section": S_DIM,
+                        "description": T("Aus: Breite, Tiefe und Höhe sind der nutzbare Innenraum (wie boxes.py).",
+                                         "Off: width, depth and height are the usable inside (as in boxes.py)."),
+                        "x-solidcraft-visible-when": BOX},
+        "staerke": mm(T("Materialstärke", "Material thickness"), 3, 0.5, 20, S_MAT),
+        "fingerbreite": mm(T("Fingerbreite", "Finger width"), 0, 0, 200, S_MAT,
+                           T("0 = doppelte Materialstärke", "0 = twice the material thickness"), BOX),
+        "kerf": mm(T("Schnittbreite (Kerf)", "Kerf (cut width)"), 0.2, 0, 1, S_MAT,
+                   T("Breite der Laserfuge; mit dem Kerftest ermitteln. Nur das Laser-Layout wird um die halbe Fuge vergrößert, das 3D-Modell bleibt maßhaltig.",
+                     "Width of the laser cut; find it with the kerf test. Only the laser layout grows by half of it, the 3D model keeps its exact size."), BOX),
+        "faecher_x": {"type": "string", "title": T("Fächer in der Breite", "Compartments across the width"), "default": "",
+                      "maxLength": 200, "x-solidcraft-section": S_DIV,
+                      "description": T("Fachbreiten in mm, z. B. 40*3 oder 30:50:30. Leer = keine Teiler. Ersetzt die Breite.",
+                                       "Compartment widths in mm, e.g. 40*3 or 30:50:30. Empty = no dividers. Replaces the width."),
+                      "x-solidcraft-visible-when": BOX},
+        "faecher_y": {"type": "string", "title": T("Fächer in der Tiefe", "Compartments across the depth"), "default": "",
+                      "maxLength": 200, "x-solidcraft-section": S_DIV,
+                      "description": T("Fachtiefen in mm, z. B. 25*4. Leer = keine Teiler. Ersetzt die Tiefe.",
+                                       "Compartment depths in mm, e.g. 25*4. Empty = no dividers. Replaces the depth."),
+                      "x-solidcraft-visible-when": BOX},
+        "teilerhoehe": mm(T("Teilerhöhe", "Divider height"), 0, 0, 2000, S_DIV,
+                          T("0 = so hoch wie möglich", "0 = as high as possible"), BOX),
+        "griffloch": {"type": "boolean", "title": T("Griffloch", "Grip hole"), "default": False, "x-solidcraft-section": S_LID,
+                      "description": T("Offene Box: in der Vorderwand. Schiebedeckel: im Deckel.",
+                                       "Open box: in the front wall. Sliding lid: in the lid."),
+                      "x-solidcraft-visible-when": only("offen", "schiebedeckel"),
+                      "x-solidcraft-defaults": [{"when": only("schiebedeckel"), "value": True}]},
+        "spiel": mm(T("Spiel", "Clearance"), 0.5, 0, 3, S_LID,
+                    T("Luft zwischen Deckel und Schienen bzw. Box", "Play between the lid and the rails or the box"),
+                    only("schiebedeckel", "scharnier")),
+        "schienenhoehe": mm(T("Höhe untere Schiene", "Lower rail height"), 0, 0, 100, S_LID,
+                            T("0 = doppelte Materialstärke", "0 = twice the material thickness"), only("schiebedeckel")),
+        "stift": mm(T("Stiftdurchmesser", "Pin diameter"), 3, 1, 20, S_LID,
+                    T("Rundstab, Filament, Schraube; gebohrt wird mit +0,2 mm", "Dowel, filament, screw; the hole is +0.2 mm"),
+                    only("scharnier")),
+        "deckelhoehe": mm(T("Deckelhöhe", "Lid height"), 0, 0, 500, S_LID,
+                          T("Gesamthöhe des Deckels; 0 = automatisch (mind. 15 mm)", "Total height of the lid; 0 = automatic (at least 15 mm)"),
+                          only("scharnier")),
+        "kerf_von": mm(T("Kerf von", "Kerf from"), 0.0, 0, 1, S_KERF,
+                       T("Kerf-Wert von Schlitz 1 (1 Loch darunter)", "Kerf value of slot 1 (1 hole below it)"), only("kerftest")),
+        "kerf_bis": mm(T("Kerf bis", "Kerf to"), 0.3, 0, 1, S_KERF,
+                       T("Kerf-Wert des letzten Schlitzes (meiste Löcher)", "Kerf value of the last slot (most holes)"), only("kerftest")),
+        "kerf_schritt": mm(T("Schritt", "Step"), 0.05, 0.005, 1, S_KERF,
+                           T("Kerf-Unterschied von Schlitz zu Schlitz; jedes Loch mehr = ein Schritt mehr. 2 bis 12 Schlitze",
+                             "Kerf difference from slot to slot; each extra hole = one more step. 2 to 12 slots"), only("kerftest")),
+        "messstreifen": {"type": "boolean", "title": T("Messstreifen (10 × 5 mm)", "Measuring strip (10 × 5 mm)"), "default": True,
+                         "x-solidcraft-section": S_KERF,
+                         "description": T("Stäbe zusammenschieben, Länge L messen: Kerf = (50 − L) / 10",
+                                          "Push the bars together, measure the length L: kerf = (50 − L) / 10"),
+                         "x-solidcraft-visible-when": only("kerftest")},
+        "ausgabe": {"type": "string", "title": T("Erzeugen", "Create"), "default": "beides", "x-solidcraft-section": S_OUT, "oneOf": [
+            {"const": "beides", "title": T("3D-Modell + Laser-Layout", "3D model + laser layout")},
+            {"const": "3d", "title": T("Nur 3D-Modell", "3D model only")},
+            {"const": "laser", "title": T("Nur Laser-Layout", "Laser layout only")}]},
+        "plattenbreite": mm(T("Plattenbreite", "Sheet width"), 400, 20, 5000, S_OUT,
+                            T("Breite des Materials, auf das das Layout verteilt wird", "Width of the sheet the layout is laid out on")),
+        "abstand": mm(T("Abstand der Teile", "Gap between parts"), 3, 0, 50, S_OUT),
+    }
+    for key in ("kerf", "kerf_von", "kerf_bis", "kerf_schritt", "messstreifen"):
+        props[key]["x-solidcraft-help"] = help_url
 
-# Gemeinsame Felddefinitionen (ohne Bedingungen) einmal unter $defs, je Typ nur die passenden Felder
-defs = {}
-for key, p in props.items():
-    if key == "typ":
-        continue
-    d = {k: v for k, v in p.items() if k not in ("x-solidcraft-visible-when", "x-solidcraft-defaults")}
-    defs[key] = d
-
-DESC = {
-    "geschlossen": "Rundum geschlossene Box mit Fingerzinken an allen Kanten.",
-    "offen": "Box ohne Deckel, z. B. Schublade oder Sortierkasten.",
-    "schiebedeckel": "Deckel gleitet zwischen eingeleimten Schienen und lässt sich nach vorn herausziehen.",
-    "scharnier": "Stülpdeckel mit Wangen außen, drehbar auf einem Stift hinter der Rückwand. Öffnet bis über 100°.",
-    "kerftest": ("Ermittelt die Schnittbreite (Kerf) deines Lasers. So gehst du vor: Materialstärke messen und eintragen, "
-                 "das Laser-Layout ohne Kerf-Ausgleich in der Laser-Software schneiden. Der Prüfkamm hat oben Schlitze, "
-                 "jeder für einen anderen Kerf-Wert gezeichnet. Die kleinen Löcher darunter sind nur die Nummer des Schlitzes: "
-                 "1 Loch = Schlitz 1 = „Kerf von“, jedes weitere Loch = ein „Schritt“ mehr (Standard: 1 Loch 0,00 mm, 2 Löcher 0,05 mm … 7 Löcher 0,30 mm). "
-                 "Ein Reststück desselben Materials in die Schlitze stecken: Der Schlitz, in dem es mit leichtem Druck fest sitzt und nicht wackelt, "
-                 "nennt deinen Kerf. Messstreifen zur Gegenprobe: die 10 Stäbe dicht aneinanderlegen, Länge L messen, Kerf = (50 − L) / 10. "
-                 "Den Wert dann bei den Boxen unter „Schnittbreite (Kerf)“ eintragen."),
-}
-
-def type_entry(t, title):
-    fields = {}
-    for key, p in props.items():
-        if key == "typ" or not matches(p.get("x-solidcraft-visible-when"), t):
-            continue
-        f = {"$ref": f"#/$defs/{key}"}
-        for rule in p.get("x-solidcraft-defaults", []):
-            if matches(rule["when"], t):
-                f["default"] = rule["value"]
-                break
-        fields[key] = f
-    return {
-        "name": t,
-        "effect": "edit",
-        "model_group": False,
-        "input_schema": {"type": "object", "title": title, "description": DESC[t],
-                         "x-solidcraft-icon": "icons/laser-box.svg",
-                         "x-solidcraft-field-order": "declared",
-                         "x-solidcraft-sections": "collapsible",
-                         "x-solidcraft-submit-label": "Erzeugen",
-                         "properties": fields},
+    desc = {
+        "geschlossen": T("Rundum geschlossene Box mit Fingerzinken an allen Kanten.",
+                         "Box closed on all sides, with finger joints on every edge."),
+        "offen": T("Box ohne Deckel, z. B. Schublade oder Sortierkasten.",
+                   "Box without a lid, e.g. a drawer or a sorting tray."),
+        "schiebedeckel": T("Deckel gleitet zwischen eingeleimten Schienen und lässt sich nach vorn herausziehen.",
+                           "The lid slides between glued-in rails and pulls out to the front."),
+        "scharnier": T("Stülpdeckel mit Wangen außen, drehbar auf einem Stift hinter der Rückwand. Öffnet bis über 100°.",
+                       "Overlapping lid with cheeks outside, turning on a pin behind the back wall. Opens beyond 100°."),
+        "kerftest": T(
+            "Ermittelt die Schnittbreite (Kerf) deines Lasers. So gehst du vor: Materialstärke messen und eintragen, "
+            "das Laser-Layout ohne Kerf-Ausgleich in der Laser-Software schneiden. Der Prüfkamm hat oben Schlitze, "
+            "jeder für einen anderen Kerf-Wert gezeichnet. Die kleinen Löcher darunter sind nur die Nummer des Schlitzes: "
+            "1 Loch = Schlitz 1 = „Kerf von“, jedes weitere Loch = ein „Schritt“ mehr (Standard: 1 Loch 0,00 mm, 2 Löcher 0,05 mm … 7 Löcher 0,30 mm). "
+            "Ein Reststück desselben Materials in die Schlitze stecken: Der Schlitz, in dem es mit leichtem Druck fest sitzt und nicht wackelt, "
+            "nennt deinen Kerf. Messstreifen zur Gegenprobe: die 10 Stäbe dicht aneinanderlegen, Länge L messen, Kerf = (50 − L) / 10. "
+            "Den Wert dann bei den Boxen unter „Schnittbreite (Kerf)“ eintragen.",
+            "Finds the kerf (cut width) of your laser. How to: measure the material thickness and enter it, then cut the laser layout "
+            "with kerf compensation in the laser software turned off. The test comb has slots along its top, each drawn for a different kerf value. "
+            "The small holes below are only the slot's number: 1 hole = slot 1 = \"Kerf from\", each extra hole = one \"Step\" more "
+            "(default: 1 hole 0.00 mm, 2 holes 0.05 mm … 7 holes 0.30 mm). Push an offcut of the same material into the slots: "
+            "the slot where it holds with light pressure and does not wobble gives your kerf. Measuring strip as a cross-check: "
+            "push the 10 bars together, measure the length L, kerf = (50 − L) / 10. Then enter the value in the boxes' \"Kerf (cut width)\" field."),
     }
 
-chooser = {
-    "name": "box",
-    "effect": "edit",
-    "input_schema": {"type": "object", "title": "Laser-Box",
-                     "description": "Wähle, was du bauen willst. Weiter öffnet die Einstellungen dazu.",
-                     "x-solidcraft-icon": "icons/laser-box.svg",
-                     "x-solidcraft-preview": False,
-                     "x-solidcraft-submit-label": "Weiter",
-                     "properties": {"typ": props["typ"]},
-                     "additionalProperties": True},
-    "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-Box"}],
-}
+    def matches(cond, t):
+        if cond is None:
+            return True
+        if "not" in cond:
+            return not matches(cond["not"], t)
+        if "eq" in cond:
+            return t == cond["eq"]
+        if "in" in cond:
+            return t in cond["in"]
+        raise ValueError(cond)
 
-manifest = {
-    "id": "laser-box",
-    "name": "Laser-Box",
-    "version": VERSION,
-    "description": "Fingerzinken-Boxen für den Lasercutter nach dem Vorbild von boxes.py (geschlossen, offen, Schiebe- und Scharnierdeckel, mit Fächern) und ein Kerftest; als 3D-Modell und Laser-Layout.",
-    "min_host_version": "0.61.0",
-    "updates": {"github": "gbomacfly/solidcraft-laser-box"},
-    "capabilities": ["commands@0.2", "storage@0.1", "forms@0.1"],
-    "$defs": defs,
-    "runtime": {
-        "module": "laser-box.wasm",
-        "data_format": 1,
-        "commands": ["document.inspect", "inspect.measure", "storage.get", "storage.patch", "plugin.preview",
-                     "sketch.line", "sketch.circle.center",
-                     "sketch.create", "sketch.insert_svg", "sketch.finish", "solid.extrude"],
-        "entries": [chooser] + [type_entry(t, title) for t, title in TYPES],
-        "permissions": {"command_groups": ["file"]},
-        "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 256},
-    },
-}
-out = os.path.join(HERE, "laser-box", "plugin.json")
-json.dump(manifest, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
-print(len(open(out, "rb").read()), "bytes")
+    defs = {k: {kk: vv for kk, vv in p.items() if kk not in ("x-solidcraft-visible-when", "x-solidcraft-defaults")}
+            for k, p in props.items() if k != "typ"}
+
+    def type_entry(t, title):
+        fields = {}
+        for key, p in props.items():
+            if key == "typ" or not matches(p.get("x-solidcraft-visible-when"), t):
+                continue
+            f = {"$ref": f"#/$defs/{key}"}
+            for rule in p.get("x-solidcraft-defaults", []):
+                if matches(rule["when"], t):
+                    f["default"] = rule["value"]
+                    break
+            fields[key] = f
+        return {
+            "name": t,
+            "effect": "edit",
+            "model_group": False,
+            "input_schema": {"type": "object", "title": title, "description": desc[t],
+                             "x-solidcraft-icon": "icons/laser-box.svg",
+                             "x-solidcraft-field-order": "declared",
+                             "x-solidcraft-sections": "collapsible",
+                             "x-solidcraft-submit-label": T("Erzeugen", "Create"),
+                             "properties": fields},
+        }
+
+    chooser = {
+        "name": "box",
+        "effect": "edit",
+        "input_schema": {"type": "object", "title": "Laser-Box",
+                         "description": T("Wähle, was du bauen willst. Weiter öffnet die Einstellungen dazu.",
+                                          "Choose what to build. Next opens its settings."),
+                         "x-solidcraft-icon": "icons/laser-box.svg",
+                         "x-solidcraft-preview": False,
+                         "x-solidcraft-submit-label": T("Weiter", "Next"),
+                         "properties": {"typ": props["typ"]},
+                         "additionalProperties": True},
+        "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-Box"}],
+    }
+
+    pid = "laser-box" if LANG == "de" else "laser-box-en"
+    return pid, {
+        "id": pid,
+        "name": T("Laser-Box", "Laser-Box (English)"),
+        "version": VERSION,
+        "description": T(
+            "Fingerzinken-Boxen für den Lasercutter nach dem Vorbild von boxes.py (geschlossen, offen, Schiebe- und Scharnierdeckel, mit Fächern) und ein Kerftest; als 3D-Modell und Laser-Layout.",
+            "Finger-jointed boxes for the laser cutter, modelled on boxes.py (closed, open, sliding and hinged lid, with compartments) and a kerf test; as a 3D model and a laser layout."),
+        "min_host_version": "0.61.0",
+        "updates": {"github": REPO},
+        "capabilities": ["commands@0.2", "storage@0.1", "forms@0.1"],
+        "$defs": defs,
+        "runtime": {
+            "module": "laser-box.wasm",
+            "data_format": 1,
+            "commands": ["document.inspect", "inspect.measure", "storage.get", "storage.patch", "plugin.preview",
+                         "sketch.line", "sketch.circle.center",
+                         "sketch.create", "sketch.insert_svg", "sketch.finish", "solid.extrude"],
+            "entries": [chooser] + [type_entry(t, title) for t, title in types],
+            "permissions": {"command_groups": ["file"]},
+            "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 256},
+        },
+    }
+
+
+def write(lang):
+    global LANG
+    LANG = lang
+    pid, manifest = build()
+    folder = os.path.join(HERE, pid)
+    os.makedirs(folder, exist_ok=True)
+    out = os.path.join(folder, "plugin.json")
+    json.dump(manifest, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
+    print(pid, len(open(out, "rb").read()), "bytes")
+
+
+if __name__ == "__main__":
+    which = sys.argv[1] if len(sys.argv) > 1 else "all"
+    for lang in (["de", "en"] if which == "all" else [which]):
+        write(lang)

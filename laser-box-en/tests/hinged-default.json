@@ -1,0 +1,1 @@
+{"entry": "scharnier", "params": {}, "expect": {"reply": {"result": {"part_count": 9, "lid_height_mm": 15}}, "model": {"body_count": 9}}}

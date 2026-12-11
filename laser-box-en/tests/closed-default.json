@@ -1,0 +1,1 @@
+{"entry": "geschlossen", "params": {}, "expect": {"reply": {"result": {"part_count": 6, "outer_size_mm": [106, 86, 66]}}, "model": {"body_count": 6, "total": {"volume_mm3": 121656}}}}

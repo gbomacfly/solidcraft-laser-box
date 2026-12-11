@@ -16,7 +16,7 @@ pub struct Plan {
 fn num(v: &Value, key: &str, default: f64) -> Result<f64, String> {
     match v.get(key) {
         None | Some(Value::Null) => Ok(default),
-        Some(x) => x.as_f64().filter(|f| f.is_finite()).ok_or_else(|| format!("{key}: keine Zahl")),
+        Some(x) => x.as_f64().filter(|f| f.is_finite()).ok_or_else(|| t!(format!("{key}: keine Zahl"), format!("{key}: not a number"))),
     }
 }
 
@@ -155,15 +155,15 @@ fn unique_name(base: &str, taken: &[String]) -> String {
     if !used(base) {
         return base.to_string();
     }
-    (2..1000).map(|i| format!("{base} {i}")).find(|n| !used(n)).unwrap_or_else(|| format!("{base} neu"))
+    (2..1000).map(|i| format!("{base} {i}")).find(|n| !used(n)).unwrap_or_else(|| format!("{base} {}", t!("neu", "new")))
 }
 
 pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)> {
     let typ = if entry == "box" { text(v, "typ", "geschlossen") } else { entry };
-    let kind = kind_of(typ).ok_or_else(|| ("typ".to_string(), format!("unbekannter Typ `{typ}`")))?;
+    let kind = kind_of(typ).ok_or_else(|| ("typ".to_string(), t!(format!("unbekannter Typ `{typ}`"), format!("unknown type `{typ}`"))))?;
     let pr = params_from(kind, v)?;
     let built = boxes::build(&pr).map_err(|m| ("parameter".to_string(), m))?;
-    let default_name = if kind == Kind::KerfTest { "Kerftest" } else { "Box" };
+    let default_name = if kind == Kind::KerfTest { t!("Kerftest", "Kerf test") } else { "Box" };
     let name = text(v, "name", default_name).trim().to_string();
     let name = if name.is_empty() { default_name.to_string() } else { name };
     let name = unique_name(&name, &ctx.names);
@@ -171,7 +171,7 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
     let off_x = ctx.right_edge.map(|r| r + 20.0).unwrap_or(0.0);
     let kerf = num(v, "kerf", 0.2).map_err(|m| ("kerf".to_string(), m))?;
     if !(0.0..=1.0).contains(&kerf) {
-        return Err(("kerf".into(), "Kerf muss zwischen 0 und 1 mm liegen".into()));
+        return Err(("kerf".into(), t!("Kerf muss zwischen 0 und 1 mm liegen", "The kerf must be between 0 and 1 mm").into()));
     }
     let output = text(v, "ausgabe", "beides");
     let (want_3d, want_flat) = match output {
@@ -256,7 +256,7 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
             let origin = if want_3d { [off_x, -20.0, 0.0] } else { [off_x, 0.0, 0.0] };
             commands.push((
                 "sketch.create".into(),
-                json!({"plane": {"origin": origin, "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0]}, "name": format!("{name} Laser-Layout")}),
+                json!({"plane": {"origin": origin, "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0]}, "name": format!("{name} {}", t!("Laser-Layout", "Laser layout"))}),
             ));
             draw(&mut commands, sh, mode);
             commands.push(("sketch.finish".into(), json!({})));
@@ -282,12 +282,13 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
     reply["anzahl_teile"] = json!(built.panels.len());
     if let Some(sz) = layout_size {
         reply["laser_layout"] = json!({
-            "skizze": format!("{name} Laser-Layout"),
+            "skizze": format!("{name} {}", t!("Laser-Layout", "Laser layout")),
             "groesse_mm": sz,
-            "kerf_mm": if built.layout.is_some() { json!("im Kamm vorkompensiert") } else { json!(kerf) },
-            "export": "Skizze markieren → sketch.export_svg / sketch.export_dxf (oder Rechtsklick › Exportieren)"
+            "kerf_mm": if built.layout.is_some() { json!(t!("im Kamm vorkompensiert", "pre-compensated in the comb")) } else { json!(kerf) },
+            "export": t!("Skizze markieren → sketch.export_svg / sketch.export_dxf (oder Rechtsklick › Exportieren)", "Select the sketch → sketch.export_svg / sketch.export_dxf (or right-click › Export)")
         });
     }
     reply["befehle"] = json!(commands.len());
+    let reply = crate::i18n::reply_keys(reply);
     Ok(Plan { right, commands, reply, layout_svg })
 }

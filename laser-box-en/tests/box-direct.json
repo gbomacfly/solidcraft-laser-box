@@ -1,0 +1,1 @@
+{"entry": "box", "params": {"typ": "offen", "hoehe": 40, "ausgabe": "3d"}, "expect": {"reply": {"result": {"type": "offen", "part_count": 5}}, "model": {"body_count": 5}}}

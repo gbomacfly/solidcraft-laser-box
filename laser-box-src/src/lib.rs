@@ -1,5 +1,7 @@
 //! Laser-Box: Fingerzinken-Boxen für den Lasercutter, nach dem Vorbild von boxes.py.
 
+#[macro_use]
+pub mod i18n;
 pub mod boxes;
 pub mod geom;
 pub mod panel;
@@ -26,27 +28,28 @@ mod component {
                 // Mit weiteren Werten (Skripte, MCP) wird direkt gebaut.
                 let typ = params.get("typ").and_then(Value::as_str).unwrap_or("geschlossen").to_string();
                 if crate::plan::kind_of(&typ).is_none() {
-                    return Err(invalid("typ", format!("unbekannter Typ `{typ}`")));
+                    return Err(invalid("typ", t!(format!("unbekannter Typ `{typ}`"), format!("unknown type `{typ}`"))));
                 }
                 let only_typ = params.as_object().is_none_or(|m| m.keys().all(|k| k == "typ"));
                 if only_typ {
                     forms::open(&typ, "{}")?;
-                    return Ok(serde_json::json!({"formular": typ}).to_string());
+                    return Ok(crate::i18n::reply_keys(serde_json::json!({"formular": typ})).to_string());
                 }
             }
             let ctx = context()?;
             let plan = crate::plan::plan(&entry, &params, &ctx).map_err(|(f, m)| invalid(&f, m))?;
             let total = plan.commands.len();
             if total > 250 {
-                return Err(PluginError::LimitExceeded(format!(
-                    "Diese Box braucht {total} Befehle, erlaubt sind 250. Weniger Teiler wählen oder 3D und Laser-Layout getrennt erzeugen."
+                return Err(PluginError::LimitExceeded(t!(
+                    format!("Diese Box braucht {total} Befehle, erlaubt sind 250. Weniger Teiler wählen oder 3D und Laser-Layout getrennt erzeugen."),
+                    format!("This box needs {total} commands; 250 are allowed. Choose fewer dividers, or make the 3D model and the laser layout separately.")
                 )));
             }
             for (i, (cmd, args)) in plan.commands.iter().enumerate() {
                 if control::cancelled() {
                     return Err(PluginError::Cancelled);
                 }
-                control::progress(i as f32 / total.max(1) as f32, &format!("Schritt {} von {total}", i + 1));
+                control::progress(i as f32 / total.max(1) as f32, &t!(format!("Schritt {} von {total}", i + 1), format!("Step {} of {total}", i + 1)));
                 commands::run(cmd, &args.to_string())?;
             }
             // rechten Rand merken, damit die nächste Box (samt Layout) daneben landet

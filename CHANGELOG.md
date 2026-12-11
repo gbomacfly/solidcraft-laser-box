@@ -1,4 +1,8 @@
-# Änderungen
+# Changelog / Änderungen
+
+## 0.4.0
+- English / Englisch: a second package `laser-box-en` with English dialogs, part names, reply keys and instructions, built from the same code (Cargo feature `en`). SolidCraft does not expose its UI language to plugins, so the language is chosen by installing one of the two packages. README in English (`README.md`) and German (`README.de.md`).
+- Deutsch: zweites Paket `laser-box-en` mit englischen Dialogen, Teilenamen, Antwort-Schlüsseln und Anleitung, aus demselben Code (Cargo-Feature `en`). SolidCraft gibt Plugins die Sprache der Oberfläche nicht preis, deshalb wird die Sprache über das installierte Paket gewählt. README auf Englisch (`README.md`) und Deutsch (`README.de.md`).
 
 ## 0.3.2
 - Kerftest: ausführliche Anleitung im Dialog, in der Rückmeldung (mit den Werten des erzeugten Kamms) und in der README; die Löcher unter den Schlitzen sind als Nummerierung erklärt, mit Tabelle Löcher → Kerf. Die Kerf-Felder verlinken auf die Anleitung.

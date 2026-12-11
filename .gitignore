@@ -4,3 +4,7 @@
 /script.json
 /layout.svg
 .DS_Store
+/laser-box-src/target-en/
+/laser-box-en/laser-box.wasm
+/laser-box-en/icons/
+/laser-box-en/pictures/
