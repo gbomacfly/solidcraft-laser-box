@@ -1,0 +1,1 @@
+{"entry": "scharnier", "design": "vorhandene-box.sc", "params": {"ausgabe": "3d"}, "expect": {"reply": {"result": {"name": "Box 2", "gelenk": {"name": "Box 2 Scharnier"}}}, "model": {"body_count": 15}}}

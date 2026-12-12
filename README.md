@@ -48,7 +48,7 @@ in both packages, so scripts work with either; only texts, part names and reply 
 | **Closed box** | `geschlossen` | bottom, top and four walls, every edge finger-jointed (ClosedBox) |
 | **Open box / drawer** | `offen` | no top, optional grip hole in the front wall (OpenBox / TypeTray) |
 | **Box with sliding lid** | `schiebedeckel` | lid slides between glued-in rails, lower front wall, grip hole in the lid |
-| **Box with hinged lid** | `scharnier` | lid with cheeks outside the walls, pin behind the back wall, opens past 100° |
+| **Box with hinged lid** | `scharnier` | lid with cheeks outside the walls, pin behind the back wall; body and lid as components with a revolute joint (see below) |
 | **Box with slip-over lid** | `stuelp` | open box plus a lid that reaches down over the walls (TwoPiece) |
 | **Box on a base plate** | `sockel` | walls sit with tabs in a larger base plate with rounded corners (BasedBox) |
 | **Crate with handles** | `kiste` | open crate with handle holes in the side walls (Crate) |
@@ -61,6 +61,15 @@ in both packages, so scripts work with either; only texts, part names and reply 
 | **Rack for Raspberry Pi & co.** | `pirack` | U-frame with shelves, hole pattern for Pi 3/4/5 or Pi Zero (SBCMicroRack) |
 | **Gridfinity base plate** | `gridfinity` | 42 mm grid plate with openings, base plate and optional magnet holes (GridfinityBase) |
 | **Kerf test** | `kerftest` | test comb with pre-compensated slots and a measuring strip of 10 bars |
+
+### The hinge as a joint
+
+For the hinged lid (3D model) the plugin makes two components, **Box Body** (grounded) and **Box Lid**,
+and joins them with the revolute joint **Box Hinge** right on the pin axis. In the design you can then
+drag the lid open at the joint, open it with `joint.drive` or animate it in a motion study. The joint's
+limits run from 0° (closed) to the real stop where the back of the lid touches the body; the plugin
+measures it after building with `joint.find_limits` and reports it (`joint.opening_deg`, 169.5° for the
+default box). A positive angle lifts the front of the lid.
 
 Boxes with a bottom and walls can get **compartments**: dividers with tabs into the bottom and walls,
 half-slotted where they cross. Every type with walls can get **cutouts** (see below).
@@ -221,7 +230,8 @@ with `{"sketch": "Box Laser layout", "path": "…"}`.
 
 `laser-box` needs the **file** command group, because `sketch.insert_svg` and `sketch.insert_dxf`
 are filed there. It only uses it to insert generated contours as text into sketches; it reads and
-writes no files. `laser-box-export` needs no permissions at all: it only reads the design
+writes no files. For the hinged lid it also uses `component.create`, `component.move_bodies` and
+`joint.*`, which belong to no command group. `laser-box-export` needs no permissions at all: it only reads the design
 (`document.inspect`, `sketch.inspect`), and SolidCraft writes the files where you put them in the
 dialog.
 

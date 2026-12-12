@@ -79,6 +79,19 @@ pub struct Built {
     pub info: Value,
     /// eigenes Laser-Layout (schon vorkompensiert, ohne weiteren Kerf-Ausgleich)
     pub layout: Option<Vec<(String, crate::geom::Shape)>>,
+    /// Scharnier: Drehachse und welche Platten zum Deckel gehören (für Komponenten und Gelenk)
+    pub hinge: Option<Hinge>,
+}
+
+/// Drehgelenk eines Scharnierdeckels, in Box-Koordinaten.
+#[derive(Clone, Copy, Debug)]
+pub struct Hinge {
+    /// Punkt auf der Stiftachse (Mitte zwischen den Seitenwänden)
+    pub at: crate::panel::V3,
+    /// Platten ab diesem Index gehören zum Deckel
+    pub lid_from: usize,
+    /// größter Öffnungswinkel in Grad
+    pub open_max: f64,
 }
 
 /// Fächermaße lesen: "50*3", "30:40:30", "30, 40 30" oder Mischformen wie "20*2:50".
@@ -534,7 +547,7 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
         "schlitze": slots,
         "anleitung": anleitung(t, &ks, pr.strip),
     });
-    Ok(Built { panels, info, layout: Some(layout) })
+    Ok(Built { panels, info, layout: Some(layout), hinge: None })
 }
 
 pub fn build(pr: &Params) -> Result<Built, String> {
@@ -548,7 +561,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     if pr.kind == Kind::Gridfinity {
         let mut info = json!({"typ": "gridfinity", "staerke_mm": t});
         let panels = crate::extra::gridfinity(pr, t, &mut info)?;
-        return Ok(Built { panels, info, layout: None });
+        return Ok(Built { panels, info, layout: None, hinge: None });
     }
     let f = if pr.finger > 0.0 { pr.finger } else { 2.0 * t };
     if f < t {
@@ -594,6 +607,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
 
     let names_body: [&'static str; 6] = t!(["Boden", "Deckel", "Vorne", "Hinten", "Links", "Rechts"], ["Bottom", "Top", "Front", "Back", "Left", "Right"]);
     let mut panels: Vec<Panel> = Vec::new();
+    let mut hinge: Option<Hinge> = None;
     let mut info = json!({
         "typ": kind_name(pr.kind),
         "innenmass_mm": [r2(x), r2(y), r2(h)],
@@ -745,6 +759,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             }
             // Deckel-Koordinaten → Box: x' − t − c, y' − t − c, h − z'
             let xf = Xf { m: [X, Y, Z.mul(-1.0)], t: v3(-t - c, -t - c, h) };
+            hinge = Some(Hinge { at: v3(x / 2.0, yp, zp), lid_from: panels.len(), open_max: HINGE_OPEN });
             for mut pn in lw.into_vec() {
                 pn.place = pn.place.map(&xf);
                 panels.push(pn);
@@ -797,8 +812,11 @@ pub fn build(pr: &Params) -> Result<Built, String> {
         }
         _ => {}
     }
-    Ok(Built { panels, info, layout: None })
+    Ok(Built { panels, info, layout: None, hinge })
 }
+
+/// Öffnungswinkel des Scharnierdeckels für die Gelenkgrenze (Grad).
+pub const HINGE_OPEN: f64 = 100.0;
 
 /// Formularname eines Typs.
 pub fn kind_name(k: Kind) -> &'static str {

@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"
@@ -467,7 +467,8 @@ def build():
             "commands": ["document.inspect", "inspect.measure", "storage.get", "storage.patch", "plugin.preview",
                          "sketch.line", "sketch.circle.center",
                          "sketch.create", "sketch.insert_svg", "sketch.finish", "solid.extrude",
-                         "sketch.inspect", "sketch.insert_dxf", "sketch.construction", "timeline.delete"],
+                         "sketch.inspect", "sketch.insert_dxf", "sketch.construction", "timeline.delete",
+                         "component.create", "component.move_bodies", "joint.as_built", "joint.find_limits", "joint.limits"],
             "entries": [chooser] + [type_entry(t, title) for t, title in types] + [export],
             "permissions": {"command_groups": ["file"]},
             "limits": {"fuel": 20000000000, "memory_mib": 64, "deadline_ms": 30000, "host_calls": 256},

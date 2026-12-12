@@ -1,5 +1,9 @@
 # Changelog / Änderungen
 
+## 0.7.1
+- Hinged lid: body and lid are now components (**Box Body**, grounded, and **Box Lid**) joined by the revolute joint **Box Hinge** on the pin axis. After building, the plugin measures the real stop with `joint.find_limits` and sets the joint's limits from 0° to there (169.5° for the default box). Drag the lid open, drive it with `joint.drive` or use it in a motion study.
+- Scharnierdeckel: Korpus und Deckel sind jetzt Komponenten (**Box Korpus**, geerdet, und **Box Deckel**), verbunden durch das Drehgelenk **Box Scharnier** auf der Stiftachse. Nach dem Bauen misst das Plugin mit `joint.find_limits` den echten Anschlag und setzt die Gelenkgrenze von 0° bis dorthin (bei der Standardbox 169,5°). Den Deckel aufziehen, mit `joint.drive` öffnen oder in einer Bewegungsstudie nutzen.
+
 ## 0.7.0
 - Eleven new designs after boxes.py: **slip-over lid** (TwoPiece), **base plate** (BasedBox), **crate with handles** (Crate), **tray with removable dividers** (DividerTray), **drawer insert** (TrayInsert), **corner / bookend** (HalfBox), **sloped top** with four corner heights (UnevenHeightBox), **electronics enclosure** with screwed lid and nuts in T-slots (ElectronicsBox), **rack enclosure 10″ / 19″** with cage-nut front panel (Rack10/19Box), **Raspberry Pi rack** (SBCMicroRack) and **Gridfinity base plate**. Each has its own command, form, test cases and preview tile.
 - **Cutouts** for every type with walls: `<wall> <kind> <size> [@ x,y]`, several separated by `;` – round holes, rectangles, fan openings 25–140 mm with screw holes and NEMA 17/23 motor mounts, positioned from the wall centre as seen from outside. German and English words work in both packages; cutouts off the wall, through a divider slot or on a missing wall are reported.

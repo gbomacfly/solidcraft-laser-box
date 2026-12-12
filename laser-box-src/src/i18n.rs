@@ -35,6 +35,7 @@ pub fn reply_keys(v: serde_json::Value) -> serde_json::Value {
         ("gezeichnete_breite_mm", "drawn_width_mm"), ("anleitung", "instructions"), ("formular", "form"),
         ("platten", "sheets"), ("beschriftung", "label"), ("grundplatte_mm", "base_plate_mm"), ("griffe_mm", "handles_mm"), ("kerbtiefe_mm", "notch_depth_mm"), ("schrauben", "screws"), ("anzahl", "count"), ("groesse", "size"), ("zoll", "inch"), ("hoeheneinheiten", "rack_units"), ("frontplatte_mm", "front_panel_mm"), ("gehaeuse_aussen_mm", "housing_outer_mm"), ("etagen", "levels"), ("etagenabstand_mm", "level_spacing_mm"), ("raster", "grid"), ("oeffnung_mm", "opening_mm"), ("ausschnitte", "cutouts"), ("platte", "sheet"), ("plattengroesse_mm", "sheet_size_mm"), ("ebenen", "layers"),
         ("dateien", "files"), ("datei", "file"), ("belegung_prozent", "fill_percent"), ("ordner", "folder"), ("skizzen", "sketches"),
+        ("gelenk", "joint"), ("korpus", "body"), ("deckel", "lid"), ("oeffnung_grad", "opening_deg"),
     ];
     match v {
         Value::Object(m) => Value::Object(

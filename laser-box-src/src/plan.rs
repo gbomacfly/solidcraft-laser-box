@@ -11,6 +11,8 @@ pub struct Plan {
     pub commands: Vec<(String, Value)>,
     pub reply: Value,
     pub layout_svg: Option<String>,
+    /// Name des Scharnier-Gelenks; das Plugin setzt danach dessen Grenze auf den echten Anschlag
+    pub hinge_joint: Option<String>,
 }
 
 fn num(v: &Value, key: &str, default: f64) -> Result<f64, String> {
@@ -216,6 +218,39 @@ fn unique_name(base: &str, taken: &[String]) -> String {
     (2..1000).map(|i| format!("{base} {i}")).find(|n| !used(n)).unwrap_or_else(|| format!("{base} {}", t!("neu", "new")))
 }
 
+/// Komponenten- und Gelenkbefehle für den Scharnierdeckel.
+/// Korpus (geerdet) und Deckel werden je eine Komponente; das Drehgelenk sitzt auf der Stiftachse,
+/// z zeigt in −X, damit ein positiver Winkel den Deckel vorne anhebt.
+pub fn hinge_names(name: &str) -> (String, String, String) {
+    (
+        format!("{name} {}", t!("Korpus", "Body")),
+        format!("{name} {}", t!("Deckel", "Lid")),
+        format!("{name} {}", t!("Scharnier", "Hinge")),
+    )
+}
+
+fn hinge_commands(name: &str, panels: &[crate::panel::Panel], shapes: &[(String, Shape)], hg: &boxes::Hinge, shift: V3) -> Vec<(String, Value)> {
+    let (body, lid, joint) = hinge_names(name);
+    let full = |i: usize| format!("{name} {}", shapes[i].0);
+    let body_parts: Vec<String> = (0..hg.lid_from.min(panels.len())).map(full).collect();
+    let lid_parts: Vec<String> = (hg.lid_from..panels.len()).map(full).collect();
+    let at = hg.at.add(shift);
+    vec![
+        ("component.create".into(), json!({"name": body, "parent": "root", "activate": false, "grounded": true})),
+        ("component.move_bodies".into(), json!({"bodies": body_parts, "component": body})),
+        ("component.create".into(), json!({"name": lid, "parent": "root", "activate": false, "grounded": false})),
+        ("component.move_bodies".into(), json!({"bodies": lid_parts, "component": lid})),
+        (
+            "joint.as_built".into(),
+            json!({
+                "type": "revolute", "a": body, "b": lid, "name": joint,
+                "at": {"occurrence": body, "point": [r4(at.x), r4(at.y), r4(at.z)], "z": [-1.0, 0.0, 0.0]},
+                "limits": [[0.0, hg.open_max]]
+            }),
+        ),
+    ]
+}
+
 pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)> {
     let typ = if entry == "box" { text(v, "typ", "geschlossen") } else { entry };
     let kind = kind_of(typ).ok_or_else(|| ("typ".to_string(), t!(format!("unbekannter Typ `{typ}`"), format!("unknown type `{typ}`"))))?;
@@ -316,6 +351,11 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
                     json!({"distance": t, "direction": dir, "operation": "new_body", "body_name": full, "name": full}),
                 ));
             }
+            // Scharnier: Korpus und Deckel als Komponenten, dazu das Drehgelenk auf der Stiftachse.
+            // Nicht in der Live-Vorschau (dort gibt es keine Befehlsgruppen und nur Linienzüge).
+            if let (Some(hg), false) = (built.hinge, ctx.preview) {
+                commands.extend(hinge_commands(&name, &built.panels, &shapes, &hg, shift));
+            }
         }
         if let (Some((sh, _)), true) = (&layout, with_flat) {
             // Layout vor die Box legen (in −y), oben links an x = 0
@@ -354,7 +394,21 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
             "export": t!("Skizze markieren → sketch.export_svg / sketch.export_dxf (oder Rechtsklick › Exportieren)", "Select the sketch → sketch.export_svg / sketch.export_dxf (or right-click › Export)")
         });
     }
+    let mut hinge_joint = None;
+    if let (Some(hg), true) = (built.hinge, want_3d) {
+        let (body, lid, joint) = hinge_names(&name);
+        reply["gelenk"] = json!({
+            "name": joint, "korpus": body, "deckel": lid, "oeffnung_grad": hg.open_max,
+            "hinweis": t!(
+                "Korpus und Deckel sind Komponenten, verbunden durch ein Drehgelenk auf der Stiftachse. Den Deckel im Browser am Gelenk ziehen oder mit joint.drive öffnen.",
+                "Body and lid are components joined by a revolute joint on the pin axis. Drag the lid at the joint in the browser, or open it with joint.drive."
+            )
+        });
+        if !ctx.preview {
+            hinge_joint = Some(joint);
+        }
+    }
     reply["befehle"] = json!(commands.len());
     let reply = crate::i18n::reply_keys(reply);
-    Ok(Plan { right, commands, reply, layout_svg })
+    Ok(Plan { right, commands, reply, layout_svg, hinge_joint })
 }

@@ -1,1 +1,1 @@
-{"entry": "scharnier", "params": {}, "expect": {"reply": {"result": {"part_count": 9, "lid_height_mm": 15}}, "model": {"body_count": 9}}}
+{"entry": "scharnier", "params": {}, "expect": {"reply": {"result": {"part_count": 9, "lid_height_mm": 15, "joint": {"name": "Box Hinge", "body": "Box Body", "lid": "Box Lid"}}}, "model": {"body_count": 9}}}

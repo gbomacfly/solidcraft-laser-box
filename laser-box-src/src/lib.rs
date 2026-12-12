@@ -58,11 +58,25 @@ mod component {
                 control::progress(i as f32 / total.max(1) as f32, &t!(format!("Schritt {} von {total}", i + 1), format!("Step {} of {total}", i + 1)));
                 commands::run(cmd, &args.to_string())?;
             }
+            let mut reply = plan.reply.clone();
+            if let Some(joint) = &plan.hinge_joint {
+                // Grenze des Scharniers auf den echten Anschlag setzen (Deckel trifft Korpus)
+                let lim: Value = serde_json::from_str(&commands::run("joint.find_limits", &serde_json::json!({"joint": joint}).to_string())?).unwrap_or(Value::Null);
+                if let Some(max) = lim.pointer("/values/0/max").and_then(Value::as_f64).filter(|m| *m > 1.0) {
+                    let max = ((max - 0.25) * 2.0).floor() / 2.0;
+                    commands::run("joint.limits", &serde_json::json!({"joint": joint, "min": 0.0, "max": max}).to_string())?;
+                    for ptr in ["/gelenk/oeffnung_grad", "/joint/opening_deg"] {
+                        if let Some(v) = reply.pointer_mut(ptr) {
+                            *v = serde_json::json!(max);
+                        }
+                    }
+                }
+            }
             // rechten Rand merken, damit die nächste Box (samt Layout) daneben landet
             let prev = ctx.right_edge.unwrap_or(f64::MIN);
             let patch = serde_json::json!({"patch": {"rechter_rand_mm": plan.right.max(prev)}});
             commands::run("storage.patch", &patch.to_string())?;
-            Ok(plan.reply.to_string())
+            Ok(reply.to_string())
         }
     }
 

@@ -49,7 +49,7 @@ Tabelle, z. B. `laser-box.geschlossen` oder `laser-box.gridfinity`.
 | **Geschlossene Box** | `geschlossen` | Boden, Deckel und vier Wände, alle Kanten gezinkt (ClosedBox) |
 | **Offene Box / Schublade** | `offen` | ohne Deckel, optional Griffloch in der Vorderwand (OpenBox / TypeTray) |
 | **Box mit Schiebedeckel** | `schiebedeckel` | Deckel gleitet zwischen eingeleimten Schienen, Vorderwand niedriger, Griffloch im Deckel |
-| **Box mit Scharnierdeckel** | `scharnier` | Stülpdeckel mit Wangen außen, Stift hinter der Rückwand, öffnet über 100° |
+| **Box mit Scharnierdeckel** | `scharnier` | Stülpdeckel mit Wangen außen, Stift hinter der Rückwand; Korpus und Deckel als Komponenten mit Drehgelenk (siehe unten) |
 | **Box mit Stülpdeckel** | `stuelp` | offene Box plus Deckel, der außen über die Wände greift (TwoPiece) |
 | **Box auf Sockelplatte** | `sockel` | Wände stecken mit Zapfen in einer überstehenden Grundplatte mit runden Ecken (BasedBox) |
 | **Kiste mit Griffen** | `kiste` | offene Kiste mit Grifflöchern in den Seitenwänden (Crate) |
@@ -62,6 +62,16 @@ Tabelle, z. B. `laser-box.geschlossen` oder `laser-box.gridfinity`.
 | **Rack für Raspberry Pi & Co.** | `pirack` | U-Rahmen mit Etagen, Bohrbild für Pi 3/4/5 oder Pi Zero (SBCMicroRack) |
 | **Gridfinity-Grundplatte** | `gridfinity` | Rasterplatte 42 mm mit Öffnungen, Bodenplatte und optional Magnetlöcher (GridfinityBase) |
 | **Kerftest** | `kerftest` | Prüfkamm mit vorkompensierten Schlitzen und Messstreifen aus 10 Stäben |
+
+### Scharnier als Gelenk
+
+Beim Scharnierdeckel (3D-Modell) legt das Plugin zwei Komponenten an, **Box Korpus** (geerdet) und
+**Box Deckel**, und verbindet sie mit dem Drehgelenk **Box Scharnier** genau auf der Stiftachse. Der
+Deckel lässt sich damit im Entwurf am Gelenk aufziehen, per `joint.drive` öffnen oder in einer
+Bewegungsstudie animieren. Die Grenze des Gelenks reicht von 0° (zu) bis zum echten Anschlag, an dem
+der Deckel hinten den Korpus berührt; das Plugin misst ihn nach dem Bauen mit `joint.find_limits` und
+nennt ihn in der Rückmeldung (`gelenk.oeffnung_grad`, bei der Standardbox 169,5°). Ein positiver Winkel
+hebt den Deckel vorne an.
 
 Boxen mit Boden und Wänden können **Fächer** bekommen: Teiler mit Zapfen in Boden und Wänden, über
 Kreuz halb eingeschlitzt. Alle Typen mit Wänden können **Ausschnitte** bekommen (siehe unten).
@@ -225,7 +235,8 @@ Einzelne Layouts lassen sich weiterhin direkt exportieren: Kontextmenü der Skiz
 
 `laser-box` braucht die Befehlsgruppe **file**, weil `sketch.insert_svg` und `sketch.insert_dxf`
 dort einsortiert sind. Es nutzt sie nur, um erzeugte Konturen als Text in Skizzen einzufügen; es
-liest und schreibt keine Dateien. `laser-box-export` braucht gar keine Rechte: Es liest den
+liest und schreibt keine Dateien. Für den Scharnierdeckel nutzt es außerdem `component.create`,
+`component.move_bodies` und `joint.*`; die gehören zu keiner Befehlsgruppe. `laser-box-export` braucht gar keine Rechte: Es liest den
 Entwurf nur (`document.inspect`, `sketch.inspect`), und SolidCraft schreibt die Dateien dorthin,
 wo du sie im Dialog hinlegst.
 

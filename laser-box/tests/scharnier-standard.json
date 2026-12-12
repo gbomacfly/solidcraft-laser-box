@@ -1,1 +1,1 @@
-{"entry": "scharnier", "params": {}, "expect": {"reply": {"result": {"anzahl_teile": 9, "deckelhoehe_mm": 15}}, "model": {"body_count": 9}}}
+{"entry": "scharnier", "params": {}, "expect": {"reply": {"result": {"anzahl_teile": 9, "deckelhoehe_mm": 15, "gelenk": {"name": "Box Scharnier", "korpus": "Box Korpus", "deckel": "Box Deckel", "oeffnung_grad": 169.5}}}, "model": {"body_count": 9}}}
