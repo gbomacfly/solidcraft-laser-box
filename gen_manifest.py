@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.7.2"
+VERSION = "0.7.3"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"
@@ -89,7 +89,7 @@ def build_exporter():
             {"const": "eine", "title": T("Alle Platten nebeneinander in einer Datei", "All sheets side by side in one file")}]},
         "ebenen": {"type": "string", "title": T("Ebenen / Farben", "Layers / colours"), "default": "eine", "x-solidcraft-section": S_OUT, "oneOf": [
             {"const": "eine", "title": T("Alles auf einer Ebene (rot)", "Everything on one layer (red)")},
-            {"const": "getrennt", "title": T("Außen OUTLINE (rot), innen CUT (blau)", "Outside OUTLINE (red), inside CUT (blue)")}]},
+            {"const": "getrennt", "title": T("Außen OUTLINE (rot), innen CUT (blau), Markierungen MARK (grün)", "Outside OUTLINE (red), inside CUT (blue), markings MARK (green)")}]},
         "rahmen": {"type": "boolean", "title": T("Plattenrahmen mitschreiben", "Include the sheet frame"), "default": False,
                    "x-solidcraft-section": S_OUT,
                    "description": T("Auf eigener Ebene FRAME (grau), zum Ausrichten; nicht schneiden",
@@ -233,8 +233,8 @@ def build():
                                        "Inner heights in mm: front left, front right, back right, back left"),
                       "x-solidcraft-visible-when": only("schraeg")},
         "aussenmasse": flag(T("Maße sind Außenmaße", "Sizes are outer sizes"), False, S_DIM,
-                            T("Aus: Breite, Tiefe und Höhe sind der nutzbare Innenraum (wie boxes.py).",
-                              "Off: width, depth and height are the usable inside (as in boxes.py)."),
+                            T("Ein: das ganze Teil passt genau in Breite × Tiefe × Höhe (mit Wänden, Deckel, Lagerauge, Grundplatte). Aus: die Maße sind der nutzbare Innenraum (wie boxes.py).",
+                              "On: the whole part fits exactly into width × depth × height (with walls, lid, hinge lugs, base plate). Off: the sizes are the usable inside (as in boxes.py)."),
                             notin(*NO_SIZE, "einsatz")),
         "staerke": mm(T("Materialstärke", "Material thickness"), 3, 0.5, 20, S_MAT),
         "fingerbreite": mm(T("Fingerbreite", "Finger width"), 0, 0, 200, S_MAT,
@@ -267,7 +267,7 @@ def build():
         "schienenhoehe": mm(T("Höhe untere Schiene", "Lower rail height"), 0, 0, 100, S_LID,
                             T("0 = doppelte Materialstärke", "0 = twice the material thickness"), only("schiebedeckel")),
         "stift": mm(T("Stiftdurchmesser", "Pin diameter"), 3, 1, 20, S_LID,
-                    T("Rundstab, Filament, Schraube; gebohrt wird mit +0,2 mm", "Dowel, filament, screw; the hole is +0.2 mm"),
+                    T("Rundstab, Filament, Schraube; gebohrt wird mit +0,2 mm. Höchstens 3 × Materialstärke + 10 mm.", "Dowel, filament, screw; the hole is +0.2 mm. At most 3 × the material thickness + 10 mm."),
                     only("scharnier")),
         "deckelhoehe": mm(T("Deckelhöhe", "Lid height"), 0, 0, 500, S_LID,
                           T("Gesamthöhe des Deckels; 0 = automatisch", "Total height of the lid; 0 = automatic"),
@@ -332,8 +332,8 @@ def build():
                    "Box without a lid, e.g. a drawer or a sorting tray."),
         "schiebedeckel": T("Deckel gleitet zwischen eingeleimten Schienen und lässt sich nach vorn herausziehen.",
                            "The lid slides between glued-in rails and pulls out to the front."),
-        "scharnier": T("Stülpdeckel mit Wangen außen, drehbar auf einem Stift hinter der Rückwand. Öffnet bis über 100°.",
-                       "Overlapping lid with cheeks outside, turning on a pin behind the back wall. Opens beyond 100°."),
+        "scharnier": T("Stülpdeckel mit Wangen außen, drehbar auf einem Stift hinter der Rückwand. Im 3D-Modell sind Korpus und Deckel Komponenten mit einem Drehgelenk bis zum echten Anschlag.",
+                       "Overlapping lid with cheeks outside, turning on a pin behind the back wall. In the 3D model body and lid are components joined by a revolute joint up to the real stop."),
         "stuelp": T("Offener Unterteil und ein etwas größerer, kopfstehender Deckel-Kasten, der darübergestülpt wird.",
                     "An open bottom part and a slightly larger, upside-down lid box that slips over it."),
         "sockel": T("Geschlossene Box auf einer überstehenden Grundplatte; die Wände stehen mit Zapfen in Schlitzen.",
@@ -466,8 +466,8 @@ def build():
         "name": T("Laser-Box", "Laser-Box (English)"),
         "version": VERSION,
         "description": T(
-            "Fingerzinken-Boxen für den Lasercutter nach dem Vorbild von boxes.py (geschlossen, offen, Schiebe- und Scharnierdeckel, mit Fächern) und ein Kerftest; als 3D-Modell und Laser-Layout.",
-            "Finger-jointed boxes for the laser cutter, modelled on boxes.py (closed, open, sliding and hinged lid, with compartments) and a kerf test; as a 3D model and a laser layout."),
+            "Fingerzinken-Boxen für den Lasercutter nach dem Vorbild von boxes.py: 15 Bauarten von der Schublade bis zum Rack-Gehäuse, mit Fächern und Ausschnitten, dazu ein Kerftest und die Verteilung auf Platten; als 3D-Modell und Laser-Layout.",
+            "Finger-jointed boxes for the laser cutter, modelled on boxes.py: 15 designs from a drawer to a rack enclosure, with compartments and cutouts, plus a kerf test and layout on sheets; as a 3D model and a laser layout."),
         "min_host_version": "0.61.0",
         "updates": {"github": REPO},
         "capabilities": ["commands@0.2", "storage@0.1", "forms@0.1"],

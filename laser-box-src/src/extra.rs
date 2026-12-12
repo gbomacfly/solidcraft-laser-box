@@ -360,7 +360,12 @@ pub fn enclosure(pr: &Params, d: &Dims, info: &mut Value) -> Result<Vec<Panel>, 
     let mut w = walls(&cfg);
     w.mark();
     let mut divs = Vec::new();
-    add_dividers(&mut w, x, y, divider_h(pr, h - depth - 3.0), t, f, d.xs, d.ys, &mut divs);
+    // Teiler bleiben unter den T-Schlitzen
+    let hd = divider_h(pr, h - depth - 3.0);
+    if (!d.xs.is_empty() || !d.ys.is_empty()) && hd < 2.0 * t {
+        return Err(t!("Für Teiler ist das Gehäuse zu niedrig (die Schrauben brauchen den oberen Teil der Wände)", "The enclosure is too low for dividers (the screws need the upper part of the walls)").into());
+    }
+    add_dividers(&mut w, x, y, hd, t, f, d.xs, d.ys, &mut divs);
     let spots = |len: f64| if len < 100.0 { vec![len / 2.0] } else { vec![len * 0.25, len * 0.75] };
     let mut lid = Panel::plate(t!("Deckel", "Lid"), x + 2.0 * t, y + 2.0 * t, t, Place { o: v3(-t, -t, h), u: X, v: Y, w: Z });
     lid.role = Some(Wall::Top);
@@ -532,6 +537,9 @@ pub fn gridfinity(pr: &Params, t: f64, info: &mut Value) -> Result<Vec<Panel>, S
     if !(30.0..=41.0).contains(&o) {
         return Err(t!("Öffnung zwischen 30 und 41 mm", "Opening between 30 and 41 mm").into());
     }
+    if pr.magnets && !pr.base_plate {
+        return Err(t!("Magnetlöcher sitzen in der Bodenplatte: „Bodenplatte darunter“ einschalten", "The magnet holes are in the base plate: turn on \"Base plate underneath\"").into());
+    }
     let (w, h) = (nx as f64 * pitch, ny as f64 * pitch);
     let outer = rounded_rect(0.0, 0.0, w, h, 4.0);
     let mut holes = Vec::new();
@@ -558,7 +566,11 @@ pub fn gridfinity(pr: &Params, t: f64, info: &mut Value) -> Result<Vec<Panel>, S
     out.push(g);
     info["gridfinity"] = json!({
         "raster": [nx, ny], "groesse_mm": [w, h], "oeffnung_mm": o,
-        "hinweis": t!("Rasterplatte auf die Bodenplatte leimen. Magnetlöcher: 6 × 2 mm Magnete von unten einkleben.", "Glue the grid plate onto the base plate. Magnet holes: glue 6 × 2 mm magnets in from below.")
+        "hinweis": match (pr.base_plate, pr.magnets) {
+            (true, true) => t!("Rasterplatte auf die Bodenplatte leimen. Magnetlöcher: 6 × 2 mm Magnete von unten einkleben.", "Glue the grid plate onto the base plate. Magnet holes: glue 6 × 2 mm magnets in from below."),
+            (true, false) => t!("Rasterplatte auf die Bodenplatte leimen.", "Glue the grid plate onto the base plate."),
+            _ => t!("Die Rasterplatte ohne Bodenplatte direkt auf eine ebene Unterlage legen oder schrauben.", "Lay or screw the grid plate straight onto a flat surface, without a base plate."),
+        }
     });
     Ok(out)
 }

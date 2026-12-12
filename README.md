@@ -99,7 +99,8 @@ Example: `back fan 80; front round 12 @ -30,0; front rect 20x10 @ 25,0`
 
 The German words (`hinten luefter 80; vorne rund 12 @ -30,0`) work in both packages. A cutout that
 reaches past the wall (1 mm margin), hits a divider slot or sits on a wall the type does not have is
-reported with the reason. On the sloped box it must not lie above the slope; on the rack enclosure
+reported with the reason. `top` is the lid plate for the sliding, hinged and slip-over lids. Sizes may use a
+decimal comma (`round 12,5`). On the sloped box it must not lie above the slope; on the rack enclosure
 `front` is the front panel.
 
 ## Kerf test
@@ -159,7 +160,9 @@ comb it created. The numbers are only in the laser layout, not in the 3D model.
 
 ## Fields
 
-- **Width / Depth / Height**: inner sizes (as in boxes.py), or outer sizes with *Sizes are outer sizes*.
+- **Width / Depth / Height**: inner sizes (as in boxes.py). With *Sizes are outer sizes* the whole part
+  fits exactly into these sizes, including the lid, the hinge lugs and an overhanging base plate; for the
+  sloped box the corner heights are converted to match.
   Rack, Pi rack and Gridfinity have fixed or their own sizes and hide these.
 - **Material thickness**, **Finger width** (0 = twice the thickness).
 - **Kerf (cut width)**: the laser gap. Only the laser layout grows by half the kerf (outer contours
@@ -185,7 +188,7 @@ comb it created. The numbers are only in the laser layout, not in the 3D model.
 - Rack: **Rack** 10″ or 19″, **Rack units (U)**, **Depth**.
 - Pi rack: **Board** (Pi 3/4/5 or Pi Zero), **Levels**, **Level spacing**.
 - Gridfinity: **Cells across / deep** (42 mm each), **Opening per cell**, **Base plate underneath**,
-  **Magnet holes (6 × 2 mm)**.
+  **Magnet holes (6 × 2 mm)** (only with the base plate, where they sit).
 
 Each run is one undo step. Further boxes are placed to the right of the existing ones automatically;
 if the name is taken, it gets a number (Box, Box 2, …).
@@ -253,11 +256,11 @@ Requirements: Rust (`rustup` installs the Wasm target from `laser-box-src/rust-t
 for p in laser-box laser-box-en laser-box-export laser-box-export-en; do
   solidcraft-cli plugin check $p && solidcraft-cli plugin test $p --require-cases
 done
-(cd laser-box-src && cargo test --release)          # kerf offset, nesting, cutouts, DXF/SVG/ZIP
+(cd laser-box-src && cargo test --release)          # kerf offset, nesting, cutouts, outer sizes, DXF/SVG/ZIP
 ```
 
 The test cases (`<package>/tests/*.json`) cover every type, cutouts including their error messages,
-and the sheet formats: 39 in the German package, 22 in the English one, 7 and 4 in the export packages.
+and the sheet formats: 43 in the German package, 22 in the English one, 7 and 4 in the export packages.
 
 Two Cargo features pick the variant: `en` the language (every text sits side by side as
 `t!("deutsch", "english")`) and `exporter` the export plugin (WIT world `exporter-plugin` instead of

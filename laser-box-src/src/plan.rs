@@ -134,7 +134,7 @@ fn pack(shapes: &[(String, Shape)], sheet_w: f64, gap: f64) -> (Vec<(String, Sha
         let (a, b) = s.bbox();
         (b.x - a.x, b.y - a.y)
     };
-    idx.sort_by(|&i, &j| size(&shapes[j].1).1.partial_cmp(&size(&shapes[i].1).1).unwrap());
+    idx.sort_by(|&i, &j| size(&shapes[j].1).1.total_cmp(&size(&shapes[i].1).1));
     let mut out = Vec::new();
     let (mut cx, mut cy, mut row_h, mut max_x) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
     for i in idx {

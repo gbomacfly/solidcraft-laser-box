@@ -1,5 +1,17 @@
 # Changelog / Änderungen
 
+## 0.7.3
+- Fixed *Sizes are outer sizes*: the whole part now fits exactly into width × depth × height for every type. Before, the hinged and slip-over lids, the base plate and the sloped box came out larger (the lid cheeks, hinge lugs and the overhang were not counted, and the corner heights of the sloped box were not converted).
+- Cutouts on `top` now also work on the sliding and hinged lid; sizes may use a decimal comma.
+- Gridfinity: magnet holes without a base plate are reported instead of silently left out; the note only mentions magnets when there are some.
+- Enclosure: dividers that would not fit below the screws are reported. Clearer message for a pin diameter that is too large.
+- Export: the option for separate layers names the MARK layer (green) too. Plugin and hinge descriptions updated.
+- Behoben *Maße sind Außenmaße*: Das ganze Teil passt jetzt bei jedem Typ genau in Breite × Tiefe × Höhe. Vorher wurden Scharnier- und Stülpdeckel, die Sockelplatte und die schräge Box größer (Deckelwangen, Lageraugen und Überstand zählten nicht mit, die Eckhöhen der schrägen Box wurden nicht umgerechnet).
+- Ausschnitte in `deckel` gehen jetzt auch beim Schiebe- und Scharnierdeckel; Maße dürfen ein Dezimalkomma haben.
+- Gridfinity: Magnetlöcher ohne Bodenplatte werden gemeldet statt still weggelassen; der Hinweis nennt Magnete nur, wenn es welche gibt.
+- Gehäuse: Teiler, die unter den Schrauben keinen Platz haben, werden gemeldet. Klarere Meldung bei zu dickem Stift.
+- Export: Die Option für getrennte Ebenen nennt auch die Ebene MARK (grün). Beschreibungen von Plugin und Scharnierbox aktualisiert.
+
 ## 0.7.2
 - One toolbar button: only **Laser-Box** stays in the Model tab. Laying out the laser sheets is now the last tile of its window; the three export entries appear only under File › Export (SolidCraft opens the save dialog only from there).
 - Ein Knopf in der Leiste: Im Model-Tab bleibt nur **Laser-Box**. Laser-Platten anlegen ist jetzt die letzte Kachel in dessen Fenster; die drei Export-Einträge stehen nur noch unter Datei › Exportieren (SolidCraft öffnet den Speichern-Dialog nur von dort).

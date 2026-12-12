@@ -550,7 +550,59 @@ fn kerf_test(pr: &Params) -> Result<Built, String> {
     Ok(Built { panels, info, layout: Some(layout), hinge: None })
 }
 
+/// Umschließender Quader aller Platten (Welt- bzw. Box-Koordinaten): (min, max).
+pub fn extent(panels: &[Panel]) -> (crate::panel::V3, crate::panel::V3) {
+    let mut lo = v3(f64::MAX, f64::MAX, f64::MAX);
+    let mut hi = v3(f64::MIN, f64::MIN, f64::MIN);
+    for pn in panels {
+        let (a, b) = pn.shape().bbox();
+        for q in [p(a.x, a.y), p(b.x, a.y), p(a.x, b.y), p(b.x, b.y)] {
+            for k in [0.0, 1.0] {
+                let w = pn.place.o.add(pn.place.u.mul(q.x)).add(pn.place.v.mul(q.y)).add(pn.place.w.mul(k * pn.t));
+                lo = v3(lo.x.min(w.x), lo.y.min(w.y), lo.z.min(w.z));
+                hi = v3(hi.x.max(w.x), hi.y.max(w.y), hi.z.max(w.z));
+            }
+        }
+    }
+    (lo, hi)
+}
+
+/// Box bauen. Mit „Maße sind Außenmaße“ wird zuerst mit den Zahlen als Innenmaß gebaut, das
+/// Übermaß gemessen (Wände, Deckel, Lagerauge, Grundplatte …) und dann so gebaut, dass das ganze
+/// Teil genau in Breite × Tiefe × Höhe passt. Fachmaße ersetzen Breite bzw. Tiefe weiterhin.
 pub fn build(pr: &Params) -> Result<Built, String> {
+    let sized = !matches!(pr.kind, Kind::KerfTest | Kind::Gridfinity | Kind::Rack | Kind::SbcRack | Kind::Insert);
+    if !(pr.outside && sized) {
+        return build_inner(pr);
+    }
+    let mut q = pr.clone();
+    q.outside = false;
+    let probe = build_inner(&q)?;
+    let (lo, hi) = extent(&probe.panels);
+    let inner_h = match q.corner_h {
+        Some(ch) if q.kind == Kind::Uneven => ch.iter().cloned().fold(0.0, f64::max),
+        _ => q.h,
+    };
+    let inner_x = if q.sx.is_empty() { q.x } else { q.sx.iter().sum::<f64>() + (q.sx.len() as f64 - 1.0) * q.t };
+    let inner_y = if q.sy.is_empty() { q.y } else { q.sy.iter().sum::<f64>() + (q.sy.len() as f64 - 1.0) * q.t };
+    let (dx, dy, dh) = (hi.x - lo.x - inner_x, hi.y - lo.y - inner_y, hi.z - lo.z - inner_h);
+    q.x = pr.x - dx;
+    q.y = pr.y - dy;
+    q.h = pr.h - dh;
+    if let (Kind::Uneven, Some(ch)) = (q.kind, q.corner_h) {
+        q.corner_h = Some(ch.map(|c| c - dh));
+    }
+    let min = 3.0 * q.t;
+    if (q.sx.is_empty() && q.x < min) || (q.sy.is_empty() && q.y < min) || (q.kind != Kind::Uneven && q.h < min) {
+        return Err(t!(
+            format!("Außenmaße zu klein: innen blieben {:.1} × {:.1} × {:.1} mm (Wände, Deckel usw. brauchen {:.1} × {:.1} × {:.1} mm)", q.x, q.y, q.h, dx, dy, dh),
+            format!("Outer size too small: {:.1} × {:.1} × {:.1} mm would be left inside (walls, lid etc. take {:.1} × {:.1} × {:.1} mm)", q.x, q.y, q.h, dx, dy, dh)
+        ));
+    }
+    build_inner(&q)
+}
+
+fn build_inner(pr: &Params) -> Result<Built, String> {
     let t = pr.t;
     if !(t >= 0.5 && t <= 20.0) {
         return Err(t!("Materialstärke muss zwischen 0,5 und 20 mm liegen", "Material thickness must be between 0.5 and 20 mm").into());
@@ -568,20 +620,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
         return Err(t!("Fingerbreite sollte mindestens so groß wie die Materialstärke sein", "The finger width should be at least the material thickness").into());
     }
     let c = pr.clearance.max(0.0);
-    // Außen- in Innenmaße umrechnen
-    let (mut x, mut y, mut h) = (pr.x, pr.y, pr.h);
-    if pr.outside {
-        // Wandstärken, die außen dazukommen: (Breite, Tiefe, Höhe)
-        let (dx, dy, dh) = match pr.kind {
-            Kind::Closed | Kind::Hinge | Kind::Based | Kind::Enclosure | Kind::TwoPiece => (2.0 * t, 2.0 * t, 2.0 * t),
-            Kind::Open | Kind::Sliding | Kind::Crate | Kind::DividerTray | Kind::Uneven => (2.0 * t, 2.0 * t, t),
-            Kind::Half => (if pr.sides { 2.0 * t } else { 0.0 }, t, t),
-            _ => (0.0, 0.0, 0.0),
-        };
-        x -= dx;
-        y -= dy;
-        h -= dh;
-    }
+    let (mut x, mut y, h) = (pr.x, pr.y, pr.h);
     if !pr.sx.is_empty() {
         x = pr.sx.iter().sum::<f64>() + (pr.sx.len() as f64 - 1.0) * t;
     }
@@ -679,6 +718,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             let lw = x - c;
             let ll = y + t - c;
             let mut lid = Panel::plate(t!("Schiebedeckel", "Sliding lid"), lw, ll, t, Place { o: v3(c / 2.0, -t, zl), u: X, v: Y, w: Z });
+            lid.role = Some(crate::panel::Wall::Top);
             if pr.grip {
                 let gh = 12.0_f64.min(ll * 0.25);
                 let gl = 30.0_f64.min(lw * 0.5).max(gh);
@@ -698,8 +738,12 @@ pub fn build(pr: &Params) -> Result<Built, String> {
         }
         Kind::Hinge => {
             let d = pr.pin;
-            if !(d >= 1.0 && d <= 3.0 * t + 10.0) {
-                return Err(t!("Stiftdurchmesser muss mindestens 1 mm sein", "The pin diameter must be at least 1 mm").into());
+            let d_max = 3.0 * t + 10.0;
+            if !(d >= 1.0 && d <= d_max) {
+                return Err(t!(
+                    format!("Stiftdurchmesser muss zwischen 1 und {d_max:.1} mm liegen"),
+                    format!("The pin diameter must be between 1 and {d_max:.1} mm")
+                ));
             }
             let rl = d / 2.0 + (0.75 * t).max(2.5); // Radius Lagerauge
             let hl_min = t + 2.0 * rl + c + 0.5;
@@ -753,6 +797,9 @@ pub fn build(pr: &Params) -> Result<Built, String> {
                 names: t!(["Deckel", "-", "Deckel vorne", "-", "Deckel-Wange links", "Deckel-Wange rechts"], ["Lid", "-", "Lid front", "-", "Lid cheek left", "Lid cheek right"]),
             };
             let mut lw = walls(&lcfg);
+            if let Some(top) = lw.bottom.as_mut() {
+                top.role = Some(crate::panel::Wall::Top);
+            }
             for cheek in [lw.left.as_mut(), lw.right.as_mut()].into_iter().flatten() {
                 cheek.corners[2] = Corner { fill: false, radius: rl };
                 cheek.circles.push((p(yl - rl, hlid - rl), hole_r));

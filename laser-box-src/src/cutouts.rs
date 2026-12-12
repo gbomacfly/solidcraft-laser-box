@@ -52,6 +52,7 @@ fn wall_name(w: Wall) -> &'static str {
 
 fn num(s: &str, item: &str) -> Result<f64, String> {
     s.trim()
+        .replace(',', ".")
         .parse::<f64>()
         .ok()
         .filter(|v| v.is_finite())

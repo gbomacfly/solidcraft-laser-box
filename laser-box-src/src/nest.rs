@@ -312,7 +312,7 @@ pub fn cluster(items: Vec<Item>, source: usize) -> Vec<Part> {
     }
     // nach x sortiert durchgehen, damit nicht jedes Paar geprüft werden muss
     let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by(|&a, &b| boxes[a].lo.x.partial_cmp(&boxes[b].lo.x).unwrap());
+    order.sort_by(|&a, &b| boxes[a].lo.x.total_cmp(&boxes[b].lo.x));
     for (ii, &a) in order.iter().enumerate() {
         for &b in &order[ii + 1..] {
             if boxes[b].lo.x > boxes[a].hi.x + 0.01 {
@@ -453,7 +453,7 @@ pub fn pack(sizes: &[(f64, f64)], w: f64, h: f64, gap: f64, rotate: bool) -> Res
         let mut order: Vec<usize> = (0..sizes.len()).collect();
         order.sort_by(|&i, &j| {
             let (a, b) = (key(sizes[i].0, sizes[i].1), key(sizes[j].0, sizes[j].1));
-            b.partial_cmp(&a).unwrap().then(i.cmp(&j))
+            b.total_cmp(&a).then(i.cmp(&j))
         });
         let mut bins: Vec<Bin> = Vec::new();
         for &i in &order {

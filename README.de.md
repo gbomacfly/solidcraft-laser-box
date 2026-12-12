@@ -100,7 +100,8 @@ Beispiel: `hinten luefter 80; vorne rund 12 @ -30,0; vorne rechteck 20x10 @ 25,0
 
 Die englischen Wörter (`back fan 80; front round 12 @ -30,0`) gehen in beiden Paketen. Ein
 Ausschnitt, der über die Wand hinausragt (1 mm Rand), einen Teiler-Schlitz trifft oder an einer
-Wand liegt, die der Typ nicht hat, wird mit Grund gemeldet. Bei der schrägen Box darf er nicht
+Wand liegt, die der Typ nicht hat, wird mit Grund gemeldet. `deckel` ist beim Schiebe-, Scharnier- und
+Stülpdeckel die Deckelplatte. Maße dürfen ein Dezimalkomma haben (`rund 12,5`). Bei der schrägen Box darf er nicht
 über der Schräge liegen; beim Rack-Gehäuse ist `vorne` die Frontplatte.
 
 ## Kerftest
@@ -163,7 +164,9 @@ Kamms. Die Zahlen stehen nur im Laser-Layout, nicht im 3D-Modell.
 
 ## Felder
 
-- **Breite / Tiefe / Höhe**: Innenmaße (wie boxes.py), oder mit *Maße sind Außenmaße* außen.
+- **Breite / Tiefe / Höhe**: Innenmaße (wie boxes.py). Mit *Maße sind Außenmaße* passt das ganze Teil
+  genau in diese Maße, samt Deckel, Lagerauge des Scharniers und überstehender Grundplatte; bei der
+  schrägen Box werden die Eckhöhen entsprechend umgerechnet.
   Rack, Pi-Rack und Gridfinity haben feste bzw. eigene Maße und blenden sie aus.
 - **Materialstärke**, **Fingerbreite** (0 = doppelte Stärke).
 - **Schnittbreite (Kerf)**: die Laserfuge. Nur das Laser-Layout wird um die halbe Fuge
@@ -188,7 +191,7 @@ Kamms. Die Zahlen stehen nur im Laser-Layout, nicht im 3D-Modell.
 - Rack: **Rack** 10″ oder 19″, **Höheneinheiten (HE)**, **Tiefe**.
 - Pi-Rack: **Board** (Pi 3/4/5 oder Pi Zero), **Etagen**, **Etagenabstand**.
 - Gridfinity: **Felder in der Breite / Tiefe** (je 42 mm), **Öffnung je Feld**, **Bodenplatte darunter**,
-  **Magnetlöcher (6 × 2 mm)**.
+  **Magnetlöcher (6 × 2 mm)** (nur mit Bodenplatte, dort sitzen sie).
 
 Jeder Lauf ist ein Rückgängig-Schritt. Weitere Boxen landen automatisch rechts neben den
 vorhandenen; ist der Name schon vergeben, wird nummeriert (Box, Box 2, …).
@@ -257,11 +260,11 @@ Voraussetzungen: Rust (das Wasm-Ziel installiert `rustup` aus `laser-box-src/rus
 for p in laser-box laser-box-en laser-box-export laser-box-export-en; do
   solidcraft-cli plugin check $p && solidcraft-cli plugin test $p --require-cases
 done
-(cd laser-box-src && cargo test --release)          # Kerf-Versatz, Nesting, Ausschnitte, DXF/SVG/ZIP
+(cd laser-box-src && cargo test --release)          # Kerf-Versatz, Nesting, Ausschnitte, Außenmaße, DXF/SVG/ZIP
 ```
 
 Die Testfälle (`<paket>/tests/*.json`) decken jeden Typ, Ausschnitte samt Fehlermeldungen und die
-Plattenformate ab: 39 im deutschen, 22 im englischen Paket, 7 und 4 in den Export-Paketen.
+Plattenformate ab: 43 im deutschen, 22 im englischen Paket, 7 und 4 in den Export-Paketen.
 
 Zwei Cargo-Features wählen die Variante: `en` die Sprache (alle Texte stehen als
 `t!("deutsch", "english")` nebeneinander) und `exporter` das Export-Plugin (WIT-Welt
