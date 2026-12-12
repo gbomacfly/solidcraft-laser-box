@@ -33,10 +33,12 @@ In SolidCraft (ab 0.61) **Einstellungen › Plugins** öffnen und von GitHub ins
 
 ## Bedienung
 
-Im Model-Tab gibt es einen Knopf **Laser-Box**. Er öffnet zuerst ein kleines Fenster mit
-**Was bauen?** und Vorschaubildern (bei 16 Kacheln eventuell scrollen); **Weiter** öffnet das
-Formular des gewählten Typs mit genau seinen Feldern (Abschnitte lassen sich zuklappen).
-**Erzeugen** baut ihn, die Vorschau zeigt ihn schon beim Eintippen.
+Im Model-Tab gibt es genau einen Knopf, **Laser-Box**. Er öffnet ein Fenster mit **Was bauen?**
+und Vorschaubildern (bei 17 Kacheln eventuell scrollen): die 16 Typen und als letzte Kachel
+**Laser-Platten anlegen**. **Weiter** öffnet das Formular des gewählten Eintrags mit genau seinen
+Feldern (Abschnitte lassen sich zuklappen). **Erzeugen** baut ihn, die Vorschau zeigt ihn schon beim
+Eintippen. Die Dateien für den Laser schreibt **Datei › Exportieren › Laser-Platten**: SolidCraft
+öffnet den Speichern-Dialog nur von dort aus, deshalb steht der Export nicht in der Leiste.
 
 Im Plugins-Menü stehen die Typen zusätzlich einzeln, für den direkten Weg. (Ab einer SolidCraft-Version
 mit `host_ui` lassen sie sich dort ausblenden; 0.61 kennt das noch nicht.)
@@ -219,7 +221,7 @@ Gemeinsame Optionen:
 DXF ist R12 mit Linien, Bögen und Kreisen (liest praktisch jede Laser-Software), SVG in mm. Die
 Konturen sind schon kerf-kompensiert: in der Laser-Software keinen Ausgleich mehr einstellen.
 
-**Laser-Platten** im Model-Tab (Paket `laser-box`) legt dieselbe Aufteilung als Skizzen
+**Laser-Platten anlegen** (Kachel im Laser-Box-Fenster, Paket `laser-box`) legt dieselbe Aufteilung als Skizzen
 `Laser Platte 1, 2, …` unter den Layouts an, mit dem Plattenrahmen als Hilfslinie: zum
 Anschauen und Prüfen im Entwurf. Ein neuer Lauf mit demselben Namen ersetzt die alten Platten.
 

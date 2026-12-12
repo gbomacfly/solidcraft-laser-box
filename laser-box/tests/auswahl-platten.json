@@ -1,0 +1,1 @@
+{"entry": "box", "params": {"typ": "platten"}, "expect": {"error": "interactive_required", "message": "laser-box.platten"}}

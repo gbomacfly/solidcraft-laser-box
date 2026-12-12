@@ -32,9 +32,12 @@ SolidCraft then offers new releases as updates on its own.
 
 ## Usage
 
-The Model tab gets a **Laser-Box** button. It first opens a small window, **What to build?**, with
-preview tiles (with 16 tiles you may need to scroll); **Next** opens the form of the chosen type with
-exactly its fields (sections can be collapsed). **Create** builds it; the preview shows it while you type.
+The Model tab gets exactly one button, **Laser-Box**. It opens a window, **What to build?**, with
+preview tiles (with 17 tiles you may need to scroll): the 16 types and, as the last tile, **Lay out
+laser sheets**. **Next** opens the form of the chosen item with exactly its fields (sections can be
+collapsed). **Create** builds it; the preview shows it while you type. The files for the laser are
+written by **File › Export › Laser sheets**: SolidCraft opens the save dialog only from there, so the
+export is not in the toolbar.
 
 The Plugins menu also lists the types one by one, as a shortcut. (A SolidCraft version with `host_ui`
 can hide them there; 0.61 does not support that yet.)
@@ -214,7 +217,7 @@ Shared options:
 DXF is R12 with lines, arcs and circles (practically every laser program reads it), SVG is in mm.
 The contours are already kerf-compensated: set no compensation in the laser software.
 
-**Laser sheets** in the Model tab (package `laser-box-en`) adds the same layout as sketches
+**Lay out laser sheets** (a tile in the Laser-Box window, package `laser-box-en`) adds the same layout as sketches
 `Laser sheet 1, 2, …` below the layouts, with the sheet frame as construction geometry: to look at
 and check in the design. Running it again with the same name replaces the old sheets.
 

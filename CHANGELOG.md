@@ -1,5 +1,9 @@
 # Changelog / Änderungen
 
+## 0.7.2
+- One toolbar button: only **Laser-Box** stays in the Model tab. Laying out the laser sheets is now the last tile of its window; the three export entries appear only under File › Export (SolidCraft opens the save dialog only from there).
+- Ein Knopf in der Leiste: Im Model-Tab bleibt nur **Laser-Box**. Laser-Platten anlegen ist jetzt die letzte Kachel in dessen Fenster; die drei Export-Einträge stehen nur noch unter Datei › Exportieren (SolidCraft öffnet den Speichern-Dialog nur von dort).
+
 ## 0.7.1
 - Hinged lid: body and lid are now components (**Box Body**, grounded, and **Box Lid**) joined by the revolute joint **Box Hinge** on the pin axis. After building, the plugin measures the real stop with `joint.find_limits` and sets the joint's limits from 0° to there (169.5° for the default box). Drag the lid open, drive it with `joint.drive` or use it in a motion study.
 - Scharnierdeckel: Korpus und Deckel sind jetzt Komponenten (**Box Korpus**, geerdet, und **Box Deckel**), verbunden durch das Drehgelenk **Box Scharnier** auf der Stiftachse. Nach dem Bauen misst das Plugin mit `joint.find_limits` den echten Anschlag und setzt die Gelenkgrenze von 0° bis dorthin (bei der Standardbox 169,5°). Den Deckel aufziehen, mit `joint.drive` öffnen oder in einer Bewegungsstudie nutzen.

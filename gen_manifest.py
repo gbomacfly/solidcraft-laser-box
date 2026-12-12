@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"
@@ -104,6 +104,7 @@ def build_exporter():
         return {
             "name": fmt,
             "kind": "exporter",
+            "model_group": False,
             "extensions": [fmt],
             "label": T("Laser-Platten", "Laser sheets"),
             "output": "file",
@@ -138,6 +139,7 @@ def build_exporter():
             "entries": [single("dxf", "DXF"), single("svg", "SVG"), {
                 "name": "platten",
                 "kind": "exporter",
+                "model_group": False,
                 "extensions": ["zip"],
                 "label": T("Laser-Platten, mehrere Dateien", "Laser sheets, several files"),
                 "output": "files",
@@ -413,16 +415,25 @@ def build():
                              "properties": fields},
         }
 
+    # Ein Fenster für alles: die Auswahl bietet neben den Boxtypen auch die Laser-Platten an
+    chooser_typ = dict(props["typ"])
+    chooser_typ["oneOf"] = list(props["typ"]["oneOf"]) + [
+        {"const": "platten", "title": T("Laser-Platten anlegen (alle Layouts auf Plattengröße verteilen)",
+                                        "Lay out laser sheets (spread all layouts over your sheet size)"),
+         "x-solidcraft-swatch": "pictures/platten.png"}]
+
     chooser = {
         "name": "box",
         "effect": "edit",
         "input_schema": {"type": "object", "title": "Laser-Box",
-                         "description": T("Wähle, was du bauen willst. Weiter öffnet die Einstellungen dazu.",
-                                          "Choose what to build. Next opens its settings."),
+                         "description": T("Wähle, was du bauen willst, oder die Laser-Platten. Weiter öffnet die Einstellungen dazu. "
+                                          "Dateien für den Laser schreibt Datei › Exportieren › Laser-Platten.",
+                                          "Choose what to build, or the laser sheets. Next opens its settings. "
+                                          "Files for the laser are written by File › Export › Laser sheets."),
                          "x-solidcraft-icon": "icons/laser-box.svg",
                          "x-solidcraft-preview": False,
                          "x-solidcraft-submit-label": T("Weiter", "Next"),
-                         "properties": {"typ": props["typ"]},
+                         "properties": {"typ": chooser_typ},
                          "additionalProperties": True},
         "slots": [{"kind": "ribbon", "name": "Model", "label": "Laser-Box"}],
     }
@@ -446,7 +457,7 @@ def build():
             "x-solidcraft-submit-label": T("Anlegen", "Lay out"),
             "properties": thinned(sheet_props(with_name=True)),
         },
-        "slots": [{"kind": "ribbon", "name": "Model", "label": T("Laser-Platten", "Laser sheets")}],
+        "model_group": False,
     }
 
     pid = "laser-box" if LANG == "de" else "laser-box-en"

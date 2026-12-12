@@ -33,7 +33,7 @@ mod component {
                 // Auswahl-Dialog: Er schickt nur `typ`, dann öffnet sich das Formular dieses Typs.
                 // Mit weiteren Werten (Skripte, MCP) wird direkt gebaut.
                 let typ = params.get("typ").and_then(Value::as_str).unwrap_or("geschlossen").to_string();
-                if crate::plan::kind_of(&typ).is_none() {
+                if typ != "platten" && crate::plan::kind_of(&typ).is_none() {
                     return Err(invalid("typ", t!(format!("unbekannter Typ `{typ}`"), format!("unknown type `{typ}`"))));
                 }
                 let only_typ = params.as_object().is_none_or(|m| m.keys().all(|k| k == "typ"));
