@@ -43,7 +43,7 @@ impl Seg {
         }
     }
 
-    fn node(&self, f: f64, d: f64, forward: bool) -> Node {
+    pub(crate) fn node(&self, f: f64, d: f64, forward: bool) -> Node {
         let pt = self.at(f, d);
         match *self {
             Seg::Line(..) => line(pt),
@@ -55,8 +55,8 @@ impl Seg {
 /// Umriss mit Längen auf einer Versatzlinie (für den Streifen: der Mittellinie).
 pub struct Outline {
     pub segs: Vec<Seg>,
-    lens: Vec<f64>,
-    cum: Vec<f64>,
+    pub(crate) lens: Vec<f64>,
+    pub(crate) cum: Vec<f64>,
     pub total: f64,
 }
 
@@ -288,14 +288,24 @@ fn strip(l: f64, h: f64, t: f64, tabs_bottom: &[(f64, f64)], tabs_top: &[(f64, f
         nodes.extend([line(p(b, h)), line(p(b, h + t)), line(p(a, h + t)), line(p(a, h))]);
     }
     nodes.push(line(p(0.0, h)));
+    // An den Laschen bleiben die Schlitze geschlossen, sonst laufen sie offen durch den Rand
+    let near = |s: f64, tabs: &[(f64, f64)]| tabs.iter().any(|&(a, b)| s > a - gap && s < b + gap);
+    let lo = |s: f64| if near(s, tabs_bottom) { bridge } else { 0.0 };
+    let hi = |s: f64| if near(s, tabs_top) { h - bridge } else { h };
+    let lines = slits(l, h, bends, gap, bridge, &lo, &hi);
+    Shape { outer: Contour { nodes }, holes: vec![], circles: vec![], lines }
+}
+
+/// Schlitze eines Lebendscharniers in einem Streifen der Länge `l` und Breite `h`: Spalten im
+/// Abstand `gap` über den Biegebereichen (je 2 mm verlängert), Schlitze mit Stegen `bridge`.
+/// Jede zweite Spalte ist um eine halbe Teilung versetzt und läuft offen durch beide Ränder (wie
+/// bei boxes.py), damit auch die Randstreifen biegsam bleiben; die anderen enden einen halben Steg
+/// vor dem Rand. `lo(s)`/`hi(s)` begrenzen die Schlitze quer: Liegt die Grenze nicht am Rand
+/// (0 bzw. h), etwa an einer Lasche oder Aussparung, bleibt der Schlitz dort geschlossen.
+pub(crate) fn slits(l: f64, h: f64, bends: &[(f64, f64)], gap: f64, bridge: f64, lo: &dyn Fn(f64) -> f64, hi: &dyn Fn(f64) -> f64) -> Vec<(P, P)> {
     let mut lines = Vec::new();
-    // Schlitzmuster: Spalten im Abstand `gap`, Schlitze mit Stegen `bridge`, jede zweite Spalte
-    // um eine halbe Teilung versetzt. Abstand zu den Kanten mindestens ein Steg.
-    let m = bridge;
-    let usable = h - 2.0 * m;
-    let count = ((usable + bridge) / (25.0 + bridge)).round().max(1.0);
-    let period = (usable + bridge) / count;
-    let slit = period - bridge;
+    let n = (h / (25.0 + bridge)).round().max(1.0);
+    let period = h / n;
     // Biegebereiche um 2 mm verlängern und zusammenlegen, wo sie sich berühren
     let mut zones: Vec<(f64, f64)> = bends.iter().map(|&(a, b)| ((a - 2.0).max(1.0), (b + 2.0).min(l - 1.0))).collect();
     zones.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -306,6 +316,8 @@ fn strip(l: f64, h: f64, t: f64, tabs_bottom: &[(f64, f64)], tabs_top: &[(f64, f
             _ => merged.push(z),
         }
     }
+    // über den Rand hinaus, damit der Schnitt sicher durchgeht (die Laserfuge sitzt außen)
+    const OVER: f64 = 0.3;
     for (from, to) in merged {
         if to - from < gap {
             continue;
@@ -313,19 +325,23 @@ fn strip(l: f64, h: f64, t: f64, tabs_bottom: &[(f64, f64)], tabs_top: &[(f64, f
         let cols = ((to - from) / gap).floor() as usize + 1;
         let off = (to - from - (cols - 1) as f64 * gap) / 2.0;
         for k in 0..cols {
-            let u = from + off + k as f64 * gap;
-            let shift = if k % 2 == 0 { 0.0 } else { -period / 2.0 };
-            let mut v0 = m + shift;
-            while v0 < h - m {
-                let (a, b) = (v0.max(m), (v0 + slit).min(h - m));
-                if b - a >= 6.0 {
-                    lines.push((p(u, a), p(u, b)));
+            let s = from + off + k as f64 * gap;
+            let (vlo, vhi) = (lo(s), hi(s));
+            let shift = if k % 2 == 0 { 0.0 } else { period / 2.0 };
+            let mut j = -1.0;
+            while shift + j * period < h {
+                let a = shift + j * period + bridge / 2.0;
+                let b = shift + (j + 1.0) * period - bridge / 2.0;
+                j += 1.0;
+                let a2 = if a < 0.0 && vlo <= 0.0 { -OVER } else { a.max(vlo) };
+                let b2 = if b > h && vhi >= h { h + OVER } else { b.min(vhi) };
+                if b2 - a2 >= 6.0 {
+                    lines.push((p(s, a2), p(s, b2)));
                 }
-                v0 += period;
             }
         }
     }
-    Shape { outer: Contour { nodes }, holes: vec![], circles: vec![], lines }
+    lines
 }
 
 /// Wie der Deckel einer Flex-Box sitzt.
@@ -355,7 +371,7 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     need(h >= 4.0 * t + 10.0, ("Die Höhe ist zu klein für Laschen und Schlitze", "The height is too small for tabs and slits"))?;
     // Umriss (Innenkante der Wand)
     let segs = match pr.kind {
-        Kind::FlexBox => {
+        Kind::Rounded => {
             need(pr.x >= 2.0 * r + 5.0 && pr.y >= 2.0 * r + 5.0, ("Breite und Tiefe müssen größer als zwei Eckenradien sein", "Width and depth must exceed two corner radii"))?;
             rounded_rect(pr.x, pr.y, r, pr.chamfer, (2.0 * t + 2.0).max(4.0))?
         }

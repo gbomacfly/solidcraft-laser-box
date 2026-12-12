@@ -27,7 +27,7 @@ fn outer_size_too_small_is_reported() {
 
 #[test]
 fn flex_outer_size_matches_request() {
-    for (kind, uses_y) in [(Kind::FlexBox, true), (Kind::Coffin, true), (Kind::Round, false), (Kind::Heart, false)] {
+    for (kind, uses_y) in [(Kind::Rounded, true), (Kind::FlexBox, true), (Kind::Coffin, true), (Kind::Round, false), (Kind::Heart, false)] {
         let v = serde_json::json!({"breite": 150.0, "tiefe": 190.0, "hoehe": 90.0, "durchmesser": 150.0, "aussenmasse": true});
         let pr = laser_box::plan::params_from(kind, &v).unwrap();
         let b = build(&pr).unwrap_or_else(|e| panic!("{kind:?}: {e}"));

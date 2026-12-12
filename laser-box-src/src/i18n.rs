@@ -39,6 +39,7 @@ pub fn reply_keys(v: serde_json::Value) -> serde_json::Value {
         ("wand", "wall"), ("stuecke", "pieces"), ("umfang_mm", "perimeter_mm"), ("laschen_je_kante", "tabs_per_edge"),
         ("rampen", "ramps"), ("winkel_grad", "angle_deg"), ("hoehe_mm", "height_mm"), ("fronten", "fronts"),
         ("neigung_grad", "tilt_deg"), ("rollladen", "shutter"), ("breite_mm", "width_mm"), ("nut_mm", "groove_mm"),
+        ("bauform", "design"), ("streifen", "strip"), ("biegungen", "bends"), ("riegel_mm", "latch_mm"),
     ];
     match v {
         Value::Object(m) => Value::Object(

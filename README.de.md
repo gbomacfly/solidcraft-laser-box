@@ -6,12 +6,14 @@
 
 Fingerzinken-Boxen für den Lasercutter, nach dem Vorbild von [boxes.py](https://boxes.hackerspace-bamberg.de),
 direkt in SolidCraft: als maßhaltiges 3D-Modell (jede Platte ein eigener Körper, zusammengesteckt)
-und als flaches Laser-Layout in einer Skizze, mit Kerf-Ausgleich. 23 Bauarten plus Kerftest, darunter
-Flex-Boxen mit Lebendscharnier und eine Rollladenbox.
+und als flaches Laser-Layout in einer Skizze, mit Kerf-Ausgleich. 24 Bauarten plus Kerftest, darunter
+Flexboxen mit Flex-Deckel wie bei boxes.py, runde Boxen mit Lebendscharnier und eine Rollladenbox.
 
 ![Weitere Bauarten](docs/neue-typen.png)
 
-![Flex-Boxen und schräge Böden](docs/flex-typen.png)
+![Flexboxen: Frontplatte, Klappe, rundum, Kapsel, Doppeltür](docs/flexbox-formen.png)
+
+![Runde Flex-Boxen und schräge Böden](docs/flex-typen.png)
 
 ## Installieren
 
@@ -37,7 +39,7 @@ In SolidCraft (ab 0.61) **Einstellungen › Plugins** öffnen und von GitHub ins
 ## Bedienung
 
 Im Model-Tab gibt es genau einen Knopf, **Laser-Box**. Er öffnet ein Fenster mit **Was bauen?**
-und Vorschaubildern (bei 25 Kacheln scrollen): die 24 Typen und als letzte Kachel
+und Vorschaubildern (bei 26 Kacheln scrollen): die 25 Typen und als letzte Kachel
 **Laser-Platten anlegen**. **Weiter** öffnet das Formular des gewählten Eintrags mit genau seinen
 Feldern (Abschnitte lassen sich zuklappen). **Erzeugen** baut ihn, die Vorschau zeigt ihn schon beim
 Eintippen. Die Dateien für den Laser schreibt **Datei › Exportieren › Laser-Platten**: SolidCraft
@@ -66,7 +68,8 @@ Tabelle, z. B. `laser-box.geschlossen` oder `laser-box.gridfinity`.
 | **Rack-Gehäuse 10″ / 19″** | `rack` | Frontplatte mit Langlöchern für Käfigmuttern, Gehäuse dahinter passt zwischen die Schienen (Rack10/19Box) |
 | **Rack für Raspberry Pi & Co.** | `pirack` | U-Rahmen mit Etagen, Bohrbild für Pi 3/4/5 oder Pi Zero (SBCMicroRack) |
 | **Gridfinity-Grundplatte** | `gridfinity` | Rasterplatte 42 mm mit Öffnungen, Bodenplatte und optional Magnetlöcher (GridfinityBase) |
-| **Flex-Box mit runden Ecken** | `flexbox` | gebogene Wand mit Lebendscharnier an den Ecken, rund oder abgeschrägt (FlexBox, RoundedBox, AngledBox) |
+| **Flexbox mit Flex-Deckel** | `flexbox` | Seitenteile mit Profil, darum ein verzinkter Flex-Streifen, dessen freier Teil der Deckel ist; fünf Bauformen (FlexBox, FlexBox2, FlexBox4, FlexBox5, DoubleFlexDoorBox) |
+| **Box mit runden Ecken (Flex)** | `rundbox` | senkrechte Ecken als Lebendscharnier, rund oder abgeschrägt (RoundedBox, AngledBox) |
 | **Runde Dose** | `dose` | ganze Wand als Lebendscharnier |
 | **Vieleck-Box** | `vieleck` | 3 bis 12 Ecken, verrundet (RegularBox) |
 | **Herz-Box** | `herz` | Herzform; die Wand biegt sich auch in die Kerbe (HeartBox) |
@@ -86,12 +89,33 @@ der Deckel hinten den Korpus berührt; das Plugin misst ihn nach dem Bauen mit `
 nennt ihn in der Rückmeldung (`gelenk.oeffnung_grad`, bei der Standardbox 169,5°). Ein positiver Winkel
 hebt den Deckel vorne an. Öffnen lässt er sich über **Zusammenbau › Gelenke antreiben** (Drive Joints).
 
-### Flex-Boxen (Lebendscharnier)
+### Flexbox mit Flex-Deckel
 
-Bei `flexbox`, `dose`, `vieleck`, `herz` und `sarg` ist die Wand ein Streifen, der sich um den Umriss
+Wie die FlexBox-Generatoren von boxes.py: Zwei flache **Seitenteile** tragen das Profil der Box, ein
+**Flex-Streifen** läuft darum herum und ist mit Fingerzinken an den Seitenteilen befestigt. Der Teil des
+Streifens ohne Zinken ist der **Deckel**: Er klappt über den Flex-Bogen auf und rastet mit einem
+**Riegel** ein (Nase am Seitenteil, Aussparung im Streifen; **Riegellänge** 0 = 8 × Materialstärke).
+
+| Bauform | boxes.py | Aufbau |
+|---|---|---|
+| Oben rund, Deckel bis zur Frontplatte | FlexBox2 | Boden und Frontplatte gezinkt, der Deckel läuft über beide oberen Bögen und endet mit dem Riegel auf der Frontplatte |
+| Oben rund, ganze Front klappt auf | FlexBox4 | wie oben ohne Frontplatte: die Klappe reicht bis vor den Boden, Riegel unten |
+| Alle Ecken rund | FlexBox | ohne Bodenplatte, der Streifen läuft ganz herum |
+| Kapsel | FlexBox5 | Profil aus zwei Kreisen (**Durchmesser hinten / vorn**) mit Tangenten, Höhe ergibt sich daraus |
+| Zwei Türen | DoubleFlexDoorBox | liegend: Boden und Deckel tragen den Grundriss, vorn öffnen zwei Türen zur Mitte |
+
+Breite ist der Abstand der Seitenteile (bei der Doppeltür die Breite des Grundrisses), **Eckenradius**
+der Biegeradius (mindestens 2 × Materialstärke). Den Streifen vorsichtig vorbiegen, in die Seitenteile
+stecken und an den Zinken leimen; der Deckel bleibt frei.
+
+### Runde Flex-Boxen (Lebendscharnier)
+
+Bei `rundbox`, `dose`, `vieleck`, `herz` und `sarg` ist die Wand ein Streifen, der sich um den Umriss
 biegt. Wo er sich biegt, hat er ein Schlitzmuster (Lebendscharnier): Spalten im **Abstand der
 Schlitzreihen** (Standard 1,5 mm), unterbrochen von **Stegen** (3 mm), jede zweite Spalte um eine halbe
-Teilung versetzt. Die Schlitze werden **geschnitten**, nicht graviert. Engster Biegeradius: 2 ×
+Teilung versetzt; diese Spalten laufen offen durch beide Ränder (wie bei boxes.py), damit auch die
+Randstreifen biegsam sind. An Laschen und Aussparungen bleiben sie geschlossen. Die Schlitze werden
+**geschnitten**, nicht graviert. Engster Biegeradius: 2 ×
 Materialstärke.
 
 - **Wandstücke**: Die Wand ist in Stücke geteilt, die stumpf aneinanderstoßen (Standard: mindestens 2,
@@ -243,7 +267,9 @@ Kamms. Die Zahlen stehen nur im Laser-Layout, nicht im 3D-Modell.
 - Pi-Rack: **Board** (Pi 3/4/5 oder Pi Zero), **Etagen**, **Etagenabstand**.
 - Gridfinity: **Felder in der Breite / Tiefe** (je 42 mm), **Öffnung je Feld**, **Bodenplatte darunter**,
   **Magnetlöcher (6 × 2 mm)** (nur mit Bodenplatte, dort sitzen sie).
-- Flex-Boxen: **Deckel**, **Eckenradius** (beim Herz die Spitze), bei der Flex-Box **Ecken** rund oder
+- Flexbox: **Bauform**, **Eckenradius**, **Riegellänge**, bei der Kapsel **Durchmesser hinten / vorn**;
+  **Abstand der Schlitzreihen**, **Stegbreite**.
+- Runde Flex-Boxen: **Deckel**, **Eckenradius** (beim Herz die Spitze), bei der runden Box **Ecken** rund oder
   abgeschrägt, beim Vieleck die Zahl der **Ecken**; **Abstand der Schlitzreihen**, **Stegbreite**,
   **Wandstücke** (0 = automatisch).
 - Rollladenbox: **Eckenradius** der Vorderkante, **Fronthöhe**, **Spiel** in der Nut, Schlitzmuster.
@@ -326,7 +352,7 @@ done
 ```
 
 Die Testfälle (`<paket>/tests/*.json`) decken jeden Typ, Ausschnitte samt Fehlermeldungen und die
-Plattenformate ab: 56 im deutschen, 30 im englischen Paket, 7 und 4 in den Export-Paketen.
+Plattenformate ab: 64 im deutschen, 32 im englischen Paket, 7 und 4 in den Export-Paketen.
 
 Zwei Cargo-Features wählen die Variante: `en` die Sprache (alle Texte stehen als
 `t!("deutsch", "english")` nebeneinander) und `exporter` das Export-Plugin (WIT-Welt
@@ -356,7 +382,8 @@ Die CI baut und testet jeden Push. Ein Release entsteht so: Version in `gen_mani
 | `laser-box-src/src/boxes.rs` | Grundtypen, Wände, Fächer, Kerftest und die Verteilung auf alle Typen |
 | `laser-box-src/src/extra.rs` | die weiteren Bauarten: Stülpdeckel, Sockel, Kiste, Trennschale, Einsatz, Winkel, Schräg, Gehäuse, Rack, Pi-Rack, Gridfinity |
 | `laser-box-src/src/cutouts.rs` | Ausschnitte: Syntax, Lüfter-/NEMA-Bohrbilder, Prüfung auf Rand und Kollision |
-| `laser-box-src/src/flex.rs` | Flex-Boxen: Umrisse aus Geraden und Bögen, Wandband, Streifen mit Laschen und Lebendscharnier, Rollladenbox |
+| `laser-box-src/src/flexlid.rs` | Flexbox mit Flex-Deckel: Profile der fünf Bauformen, Seitenteile mit Zinken und Riegelnase, Streifen mit Aussparungen |
+| `laser-box-src/src/flex.rs` | runde Flex-Boxen: Umrisse aus Geraden und Bögen, Wandband, Streifen mit Laschen und Lebendscharnier, Rollladenbox |
 | `laser-box-src/src/trays.rs` | Kleinteile-Schale mit Rampen und Fächerregal mit schrägen Fronten |
 | `laser-box-src/src/nest.rs` | Laser-Platten: Skizzen lesen, Kanten verketten, Teile gruppieren, auf Platten verteilen (MaxRects), DXF/SVG/ZIP schreiben |
 | `laser-box-src/src/plan.rs` | Formularwerte → SolidCraft-Befehle (Skizze, SVG-Import, Extrusion), Plattenformate |

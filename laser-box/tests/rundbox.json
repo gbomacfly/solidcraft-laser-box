@@ -1,0 +1,1 @@
+{"entry": "rundbox", "params": {}, "expect": {"reply": {"result": {"anzahl_teile": 5, "wand": {"stuecke": 2}}}, "model": {"body_count": 5}}}

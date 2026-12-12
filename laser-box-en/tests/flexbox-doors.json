@@ -1,0 +1,1 @@
+{"entry": "flexbox", "params": {"bauform": "doppeltuer", "breite": 140}, "expect": {"reply": {"result": {"part_count": 3}}, "model": {"body_count": 3}}}

@@ -7,6 +7,7 @@ pub mod geom;
 pub mod cutouts;
 pub mod extra;
 pub mod flex;
+pub mod flexlid;
 pub mod trays;
 pub mod nest;
 pub mod panel;

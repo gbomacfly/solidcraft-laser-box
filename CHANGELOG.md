@@ -1,5 +1,13 @@
 # Changelog / Änderungen
 
+## 0.9.0
+- New **flex box with flex lid**, built like the FlexBox generators of boxes.py: two side parts carry the profile, a flex strip runs around them, finger-jointed to the sides; the part without fingers is the lid, which opens at the flex arc and clicks shut with a latch. Five designs: rounded top with front panel (FlexBox2), rounded top with flap front (FlexBox4), all corners round (FlexBox), capsule of two arcs (FlexBox5) and two doors (DoubleFlexDoorBox).
+- The 0.8.0 box with a horizontal flex wall is now **box with rounded corners (flex)**, entry `rundbox` (RoundedBox, AngledBox).
+- Living hinges: every other slit column now runs open through both edges, as in boxes.py, so the edge strips bend too; next to tabs and notches they stay closed.
+- Neu: **Flexbox mit Flex-Deckel**, gebaut wie die FlexBox-Generatoren von boxes.py: Zwei Seitenteile tragen das Profil, ein Flex-Streifen läuft darum und ist mit Fingerzinken an den Seiten befestigt; der Teil ohne Zinken ist der Deckel, der am Flex-Bogen aufklappt und mit einem Riegel einrastet. Fünf Bauformen: oben rund mit Frontplatte (FlexBox2), oben rund mit Klappfront (FlexBox4), alle Ecken rund (FlexBox), Kapsel aus zwei Bögen (FlexBox5) und Doppeltür (DoubleFlexDoorBox).
+- Die Box mit waagrechter Flex-Wand aus 0.8.0 heißt jetzt **Box mit runden Ecken (Flex)**, Eintrag `rundbox` (RoundedBox, AngledBox).
+- Lebendscharniere: Jede zweite Schlitzspalte läuft jetzt wie bei boxes.py offen durch beide Ränder, damit sich auch die Randstreifen biegen; neben Laschen und Aussparungen bleibt sie geschlossen.
+
 ## 0.8.0
 - Flex boxes with living hinges: **flex box** (round or chamfered corners), **round tin**, **polygon box** (3–12 corners), **heart box**, **coffin box**. The wall is a bent strip with a slit pattern in the bends, split into pieces that fit on A3; tabs sit flush in notches of the bottom and lid. Lid loose (with insert), fixed or none. In the 3D model the wall pieces are bent bodies.
 - **Shutter box**: the lid is a flexible shutter running in a groove of the double side walls over the rounded front edge.

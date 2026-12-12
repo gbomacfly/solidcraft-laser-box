@@ -1,0 +1,1 @@
+{"entry": "flexbox", "params": {"bauform": "rundum"}, "expect": {"reply": {"result": {"anzahl_teile": 3, "streifen": {"biegungen": 4}}}, "model": {"body_count": 3}}}

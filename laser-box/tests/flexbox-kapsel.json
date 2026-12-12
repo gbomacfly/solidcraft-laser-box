@@ -1,0 +1,1 @@
+{"entry": "flexbox", "params": {"bauform": "kapsel", "durchmesser_hinten": 70, "durchmesser_vorn": 50, "tiefe": 150}, "expect": {"reply": {"result": {"anzahl_teile": 3}}, "model": {"body_count": 3}}}

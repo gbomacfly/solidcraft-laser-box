@@ -1,1 +1,1 @@
-{"entry": "flexbox", "params": {}, "expect": {"reply": {"result": {"anzahl_teile": 5, "wand": {"stuecke": 2}}}, "model": {"body_count": 5}}}
+{"entry": "flexbox", "params": {}, "expect": {"reply": {"result": {"anzahl_teile": 5, "bauform": "frontplatte", "streifen": {"biegungen": 2}}}, "model": {"body_count": 5}}}

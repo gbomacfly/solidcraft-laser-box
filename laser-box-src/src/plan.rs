@@ -77,8 +77,8 @@ pub fn params_from(kind: Kind, v: &Value) -> Result<Params, (String, String)> {
             Kind::Coffin => num(v, "breite", 80.0).map_err(e("breite"))?,
             _ => num(v, "breite", 100.0).map_err(e("breite"))?,
         },
-        y: num(v, "tiefe", match kind { Kind::Coffin => 180.0, Kind::Shutter => 150.0, _ => 80.0 }).map_err(e("tiefe"))?,
-        h: num(v, "hoehe", if kind == Kind::Shutter { 90.0 } else { 60.0 }).map_err(e("hoehe"))?,
+        y: num(v, "tiefe", match kind { Kind::Coffin => 180.0, Kind::Shutter => 150.0, Kind::FlexBox => 100.0, _ => 80.0 }).map_err(e("tiefe"))?,
+        h: num(v, "hoehe", match kind { Kind::Shutter => 90.0, Kind::FlexBox => 80.0, _ => 60.0 }).map_err(e("hoehe"))?,
         outside: flag(v, "aussenmasse", false),
         t,
         finger: num(v, "fingerbreite", 0.0).map_err(e("fingerbreite"))?,
@@ -125,6 +125,10 @@ pub fn params_from(kind: Kind, v: &Value) -> Result<Params, (String, String)> {
         ramp_h: num(v, "rampenhoehe", 0.0).map_err(e("rampenhoehe"))?,
         ramps: text(v, "rampen", "vorne").to_string(),
         front_h: num(v, "fronthoehe", 0.0).map_err(e("fronthoehe"))?,
+        form: crate::flexlid::form_from(text(v, "bauform", "frontplatte")),
+        latch: num(v, "riegel", 0.0).map_err(e("riegel"))?,
+        diam: num(v, "durchmesser_hinten", 60.0).map_err(e("durchmesser_hinten"))?,
+        diam2: num(v, "durchmesser_vorn", 0.0).map_err(e("durchmesser_vorn"))?,
         rows: boxes::parse_sections(text(v, "reihen", if kind == Kind::BinTray { "60*3" } else { "" })).map_err(e("reihen"))?,
     })
 }
@@ -287,6 +291,7 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
         Kind::RampTray => t!("Schale", "Tray"),
         Kind::BinTray => t!("Regal", "Bins"),
         Kind::Shutter => t!("Rollladenbox", "Shutter box"),
+        Kind::FlexBox => "Flexbox",
         _ => "Box",
     };
     let name = text(v, "name", default_name).trim().to_string();

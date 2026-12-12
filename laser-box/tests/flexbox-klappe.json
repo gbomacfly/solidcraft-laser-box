@@ -1,0 +1,1 @@
+{"entry": "flexbox", "params": {"bauform": "klappe"}, "expect": {"reply": {"result": {"anzahl_teile": 4}}, "model": {"body_count": 4}}}

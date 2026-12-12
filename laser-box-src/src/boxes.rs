@@ -23,7 +23,7 @@ pub enum Kind {
     Rack,
     SbcRack,
     Gridfinity,
-    FlexBox,
+    Rounded,
     Round,
     Polygon,
     Heart,
@@ -31,6 +31,8 @@ pub enum Kind {
     RampTray,
     BinTray,
     Shutter,
+    /// Flexbox nach boxes.py: Seitenteile mit Profil, Flex-Streifen als Deckel
+    FlexBox,
 }
 
 #[derive(Clone, Debug)]
@@ -95,6 +97,11 @@ pub struct Params {
     pub rows: Vec<f64>,
     /// Rollladenbox: Höhe der festen Front (0 = ein Drittel)
     pub front_h: f64,
+    /// Flexbox: Bauform, Riegellänge (0 = 8 × Stärke), Durchmesser hinten und vorn (Kapsel)
+    pub form: crate::flexlid::Form,
+    pub latch: f64,
+    pub diam: f64,
+    pub diam2: f64,
 }
 
 pub struct Built {
@@ -600,6 +607,8 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     let sized = !matches!(pr.kind, Kind::KerfTest | Kind::Gridfinity | Kind::Rack | Kind::SbcRack | Kind::Insert | Kind::Polygon);
     // Typen, bei denen die Tiefe nicht vorkommt (Dose, Herz: alles hängt an der Breite)
     let uses_y = !matches!(pr.kind, Kind::Round | Kind::Heart);
+    // Kapsel: die Höhe ergibt sich aus den Durchmessern
+    let uses_h = !(pr.kind == Kind::FlexBox && pr.form == crate::flexlid::Form::Capsule);
     if !(pr.outside && sized) {
         return build_inner(pr);
     }
@@ -619,7 +628,9 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     if uses_y {
         q.y = pr.y - dy;
     }
-    q.h = pr.h - dh;
+    if uses_h {
+        q.h = pr.h - dh;
+    }
     if let (Kind::Uneven, Some(ch)) = (q.kind, q.corner_h) {
         q.corner_h = Some(ch.map(|c| c - dh));
     }
@@ -652,13 +663,14 @@ pub fn build(pr: &Params) -> Result<Built, String> {
 }
 
 fn build_inner(pr: &Params) -> Result<Built, String> {
-    if matches!(pr.kind, Kind::FlexBox | Kind::Round | Kind::Polygon | Kind::Heart | Kind::Coffin) {
+    if matches!(pr.kind, Kind::Rounded | Kind::Round | Kind::Polygon | Kind::Heart | Kind::Coffin) {
         return crate::flex::build(pr);
     }
     match pr.kind {
         Kind::RampTray => return crate::trays::ramp_tray(pr),
         Kind::BinTray => return crate::trays::bin_tray(pr),
         Kind::Shutter => return crate::flex::shutter(pr),
+        Kind::FlexBox => return crate::flexlid::build(pr),
         _ => {}
     }
     let t = pr.t;
@@ -942,6 +954,7 @@ pub fn kind_name(k: Kind) -> &'static str {
         Kind::Rack => "rack",
         Kind::SbcRack => "pirack",
         Kind::Gridfinity => "gridfinity",
+        Kind::Rounded => "rundbox",
         Kind::FlexBox => "flexbox",
         Kind::Round => "dose",
         Kind::Polygon => "vieleck",
@@ -958,7 +971,8 @@ pub fn kind_from(name: &str) -> Option<Kind> {
     [
         Kind::Closed, Kind::Open, Kind::Sliding, Kind::Hinge, Kind::KerfTest, Kind::TwoPiece, Kind::Based, Kind::Crate,
         Kind::DividerTray, Kind::Insert, Kind::Half, Kind::Uneven, Kind::Enclosure, Kind::Rack, Kind::SbcRack, Kind::Gridfinity,
-        Kind::FlexBox, Kind::Round, Kind::Polygon, Kind::Heart, Kind::Coffin, Kind::RampTray, Kind::BinTray, Kind::Shutter,
+        Kind::Rounded, Kind::Round, Kind::Polygon, Kind::Heart, Kind::Coffin, Kind::RampTray, Kind::BinTray, Kind::Shutter,
+        Kind::FlexBox,
     ]
     .into_iter()
     .find(|k| kind_name(*k) == name)

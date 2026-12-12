@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"
@@ -188,7 +188,8 @@ def build():
         ("rack", T("Rack-Gehäuse 10″ / 19″", "Rack enclosure 10″ / 19″")),
         ("pirack", T("Rack für Raspberry Pi & Co.", "Rack for Raspberry Pi & co.")),
         ("gridfinity", T("Gridfinity-Grundplatte", "Gridfinity base plate")),
-        ("flexbox", T("Flex-Box mit runden Ecken", "Flex box with rounded corners")),
+        ("flexbox", T("Flexbox mit Flex-Deckel", "Flex box with flex lid")),
+        ("rundbox", T("Box mit runden Ecken (Flex)", "Box with rounded corners (flex)")),
         ("dose", T("Runde Dose (Flex)", "Round tin (flex)")),
         ("vieleck", T("Vieleck-Box (Flex)", "Polygon box (flex)")),
         ("herz", T("Herz-Box (Flex)", "Heart box (flex)")),
@@ -204,7 +205,9 @@ def build():
     DIVY = [k for k in DIVX if k not in ("winkel", "faecherregal")] + ["trennschale"]
     DIVH = [k for k in DIVX if k != "faecherregal"]
     NO_SIZE = ["kerftest", "rack", "pirack", "gridfinity"]
-    FLEX = ["flexbox", "dose", "vieleck", "herz", "sarg"]
+    FLEX = ["rundbox", "dose", "vieleck", "herz", "sarg"]
+    KAPSEL = {"field": "bauform", "eq": "kapsel"}
+    NICHT_KAPSEL = {"field": "bauform", "in": ["frontplatte", "klappe", "rundum", "doppeltuer"]}
     S_FLEX = T("Lebendscharnier", "Living hinge")
 
     def integer(title, default, minimum, maximum, section, desc=None, when=None):
@@ -237,11 +240,18 @@ def build():
                      {"when": only("einsatz"), "value": T("Einsatz", "Insert")},
                      {"when": only("gehaeuse"), "value": T("Gehäuse", "Enclosure")},
                      {"when": only("dose"), "value": T("Dose", "Tin")},
+                     {"when": only("flexbox"), "value": "Flexbox"},
                      {"when": only("herz"), "value": T("Herz", "Heart")},
                      {"when": only("sarg"), "value": T("Sarg", "Coffin")},
                      {"when": only("rollladen"), "value": T("Rollladenbox", "Shutter box")},
                      {"when": only("rampenschale"), "value": T("Schale", "Tray")},
                      {"when": only("faecherregal"), "value": T("Regal", "Bins")}]},
+        "bauform": choice(T("Bauform", "Design"), "frontplatte", S_DIM, [
+            ("frontplatte", T("Oben rund, Deckel bis zur Frontplatte (FlexBox2)", "Rounded top, lid down to the front panel (FlexBox2)")),
+            ("klappe", T("Oben rund, ganze Front klappt auf (FlexBox4)", "Rounded top, the whole front opens (FlexBox4)")),
+            ("rundum", T("Alle Ecken rund, ohne Boden (FlexBox)", "All corners round, no bottom plate (FlexBox)")),
+            ("kapsel", T("Kapsel aus zwei Bögen (FlexBox5)", "Capsule of two arcs (FlexBox5)")),
+            ("doppeltuer", T("Zwei Flex-Türen vorn (DoubleFlexDoorBox)", "Two flex doors at the front (DoubleFlexDoorBox)"))], only("flexbox")),
         "breite": dict(mm(T("Breite (X)", "Width (X)"), 100, 6, 2000, S_DIM, when=notin(*NO_SIZE, "dose", "vieleck")),
                        **{"x-solidcraft-defaults": [{"when": only("herz"), "value": 120}, {"when": only("sarg"), "value": 80}]}),
         "reihen": {"type": "string", "title": T("Reihen", "Rows"), "default": "60*3", "maxLength": 200, "x-solidcraft-section": S_DIM,
@@ -249,13 +259,21 @@ def build():
                                     "Bin heights from bottom to top in mm, e.g. 60*3 or 80:60:40. Gives the height."),
                    "x-solidcraft-visible-when": only("faecherregal")},
         "tiefe": dict(mm(T("Tiefe (Y)", "Depth (Y)"), 80, 6, 2000, S_DIM, when=notin("kerftest", "pirack", "gridfinity", "dose", "vieleck", "herz")),
-                      **{"x-solidcraft-defaults": [{"when": only("sarg"), "value": 180}, {"when": only("rollladen"), "value": 150}]}),
+                      **{"x-solidcraft-defaults": [{"when": only("sarg"), "value": 180}, {"when": only("rollladen"), "value": 150},
+                                                   {"when": only("flexbox"), "value": 100}]}),
         "durchmesser": dict(mm(T("Durchmesser", "Diameter"), 80, 30, 2000, S_DIM,
                                T("Dose: innen. Vieleck: Kreis durch die Ecken (vor dem Verrunden).", "Tin: inside. Polygon: circle through the corners (before rounding)."),
                                only("dose", "vieleck")),
                             **{"x-solidcraft-defaults": [{"when": only("vieleck"), "value": 120}]}),
         "hoehe": dict(mm(T("Höhe (Z)", "Height (Z)"), 60, 6, 2000, S_DIM, when=notin(*NO_SIZE, "schraeg", "faecherregal")),
-                      **{"x-solidcraft-defaults": [{"when": only("rollladen"), "value": 90}]}),
+                      **{"x-solidcraft-defaults": [{"when": only("rollladen"), "value": 90}, {"when": only("flexbox"), "value": 80}],
+                         "rt_rules": [(only("flexbox"), NICHT_KAPSEL)]}),
+        "durchmesser_hinten": dict(mm(T("Durchmesser hinten", "Back diameter"), 60, 12, 2000, S_DIM,
+                                      T("Kapsel: Bogen hinten, um den der Deckel aufklappt", "Capsule: back arc the lid opens around"), only("flexbox")),
+                                   rt_rules=[(only("flexbox"), KAPSEL)]),
+        "durchmesser_vorn": dict(mm(T("Durchmesser vorn", "Front diameter"), 0, 0, 2000, S_DIM,
+                                    T("Kapsel: 0 = wie hinten", "Capsule: 0 = same as the back"), only("flexbox")),
+                                 rt_rules=[(only("flexbox"), KAPSEL)]),
         "eckhoehen": {"type": "string", "title": T("Eckhöhen", "Corner heights"), "default": "60, 60, 30, 30", "maxLength": 80,
                       "x-solidcraft-section": S_DIM,
                       "description": T("Innenhöhen in mm: vorne links, vorne rechts, hinten rechts, hinten links",
@@ -267,7 +285,7 @@ def build():
                             notin(*NO_SIZE, "einsatz", "vieleck")),
         "staerke": mm(T("Materialstärke", "Material thickness"), 3, 0.5, 20, S_MAT),
         "fingerbreite": mm(T("Fingerbreite", "Finger width"), 0, 0, 200, S_MAT,
-                           T("0 = doppelte Materialstärke. Flex-Boxen: Breite der Laschen.", "0 = twice the material thickness. Flex boxes: width of the tabs."), notin("kerftest", "gridfinity", "rollladen")),
+                           T("0 = doppelte Materialstärke. Runde Flex-Boxen: Breite der Laschen.", "0 = twice the material thickness. Round flex boxes: width of the tabs."), notin("kerftest", "gridfinity", "rollladen")),
         "kerf": mm(T("Schnittbreite (Kerf)", "Kerf (cut width)"), 0.2, 0, 1, S_MAT,
                    T("Breite der Laserfuge; mit dem Kerftest ermitteln. Nur das Laser-Layout wird um die halbe Fuge vergrößert, das 3D-Modell bleibt maßhaltig.",
                      "Width of the laser cut; find it with the kerf test. Only the laser layout grows by half of it, the 3D model keeps its exact size."), BOX),
@@ -328,10 +346,14 @@ def build():
         "magnete": flag(T("Magnetlöcher (6 × 2 mm)", "Magnet holes (6 × 2 mm)"), False, S_EXT,
                         T("Vier Löcher je Feld in der Bodenplatte", "Four holes per cell in the base plate"), only("gridfinity")),
         "ecken": integer(T("Ecken", "Corners"), 6, 3, 12, S_EXT, None, only("vieleck")),
+        "riegel": mm(T("Riegellänge", "Latch length"), 0, 0, 200, S_EXT,
+                     T("Länge der Riegelzone am Deckelende; die Nase am Seitenteil ist halb so lang. 0 = 8 × Materialstärke.",
+                       "Length of the latch zone at the end of the lid; the nose on the side part is half as long. 0 = 8 × the thickness."), only("flexbox")),
         "eckenradius": dict(mm(T("Eckenradius", "Corner radius"), 15, 0, 500, S_EXT,
                                T("Biegeradius der Ecken, mindestens 2 × Materialstärke. Beim Herz: Rundung der Spitze.",
                                  "Bend radius of the corners, at least 2 × the thickness. For the heart: rounding of the tip."),
-                               only("flexbox", "vieleck", "herz", "sarg", "rollladen")),
+                               only("flexbox", "rundbox", "vieleck", "herz", "sarg", "rollladen")),
+                            rt_rules=[(only("flexbox"), NICHT_KAPSEL)],
                             **{"x-solidcraft-defaults": [{"when": only("herz"), "value": 10}, {"when": only("vieleck"), "value": 10},
                                                          {"when": only("sarg"), "value": 8}, {"when": only("rollladen"), "value": 40}]}),
         "fronthoehe": mm(T("Fronthöhe", "Front height"), 0, 0, 2000, S_EXT,
@@ -348,11 +370,11 @@ def build():
         "rampenhoehe": mm(T("Rampen- / Fronthöhe", "Ramp / front height"), 0, 0, 2000, S_EXT,
                           T("0 = automatisch (Rampe: halbe Höhe, Front: gut ein Drittel der Reihe)", "0 = automatic (ramp: half the height, front: a third of the row)"),
                           only("rampenschale", "faecherregal")),
-        "eckenform": choice(T("Ecken", "Corners"), "rund", S_EXT, [("rund", T("Rund", "Round")), ("schraeg", T("Abgeschrägt", "Chamfered"))], only("flexbox")),
+        "eckenform": choice(T("Ecken", "Corners"), "rund", S_EXT, [("rund", T("Rund", "Round")), ("schraeg", T("Abgeschrägt", "Chamfered"))], only("rundbox")),
         "flex_abstand": mm(T("Abstand der Schlitzreihen", "Slit row spacing"), 1.5, 0.5, 10, S_FLEX,
-                           T("Kleiner = biegsamer. Für 3-mm-Sperrholz etwa 1,5 mm.", "Smaller = more flexible. About 1.5 mm for 3 mm plywood."), only(*FLEX, "rollladen")),
+                           T("Kleiner = biegsamer. Für 3-mm-Sperrholz etwa 1,5 mm.", "Smaller = more flexible. About 1.5 mm for 3 mm plywood."), only(*FLEX, "flexbox", "rollladen")),
         "flex_steg": mm(T("Stegbreite", "Bridge width"), 3, 1, 20, S_FLEX,
-                        T("Ungeschnittenes Stück zwischen zwei Schlitzen", "Uncut length between two slits"), only(*FLEX, "rollladen")),
+                        T("Ungeschnittenes Stück zwischen zwei Schlitzen", "Uncut length between two slits"), only(*FLEX, "flexbox", "rollladen")),
         "wandteile": integer(T("Wandstücke", "Wall pieces"), 0, 0, 12, S_FLEX,
                              T("0 = automatisch: mindestens 2, je Stück höchstens etwa 38 cm (passt auf A3)", "0 = automatic: at least 2, each at most about 38 cm (fits A3)"), only(*FLEX)),
         "kerf_von": mm(T("Kerf von", "Kerf from"), 0.0, 0, 1, S_KERF,
@@ -415,8 +437,12 @@ def build():
                     "Open rack with levels for single-board computers; each level has the board's hole pattern."),
         "gridfinity": T("Gridfinity-Grundplatte (42-mm-Raster) aus Holz für 3D-gedruckte Bins: Rasterplatte mit Öffnungen, darunter eine Bodenplatte.",
                         "Gridfinity base plate (42 mm grid) in wood for 3D-printed bins: a grid plate with openings and a base plate below."),
-        "flexbox": T("Box mit gebogener Wand: runde oder abgeschrägte Ecken über Lebendscharniere (Schlitzmuster). Die Wand greift mit Laschen in Boden und Deckel.",
-                     "Box with a bent wall: round or chamfered corners via living hinges (slit pattern). The wall's tabs sit in the bottom and lid."),
+        "flexbox": T("Flexbox wie bei boxes.py: zwei Seitenteile mit dem Profil der Box, darum ein Streifen mit Lebendscharnier, der mit Fingerzinken an den Seiten sitzt. "
+                     "Der nicht verzahnte Teil des Streifens ist der Deckel: Er klappt über den Flex-Bogen auf und rastet mit einem Riegel ein.",
+                     "Flex box as in boxes.py: two side parts with the box profile and around them a strip with a living hinge, joined to the sides with finger joints. "
+                     "The part of the strip without fingers is the lid: it opens by bending at the flex arc and clicks shut with a latch."),
+        "rundbox": T("Box mit gebogener Wand (wie boxes.py RoundedBox): runde oder abgeschrägte senkrechte Ecken über Lebendscharniere. Die Wand greift mit Laschen in Boden und Deckel.",
+                     "Box with a bent wall (like boxes.py RoundedBox): round or chamfered vertical corners via living hinges. The wall's tabs sit in the bottom and lid."),
         "dose": T("Runde Dose; die ganze Wand ist Lebendscharnier.", "Round tin; the whole wall is a living hinge."),
         "vieleck": T("Regelmäßiges Vieleck (3 bis 12 Ecken) mit gebogenen Ecken.", "Regular polygon (3 to 12 corners) with bent corners."),
         "herz": T("Herzförmige Box; die Wand biegt sich um die Bögen und in die Kerbe.", "Heart-shaped box; the wall bends around the lobes and into the notch."),
@@ -456,7 +482,7 @@ def build():
         raise ValueError(cond)
 
     sections = {k: p.get("x-solidcraft-section") for k, p in props.items()}
-    defs = {k: {kk: vv for kk, vv in p.items() if kk not in ("x-solidcraft-visible-when", "x-solidcraft-defaults", "x-solidcraft-section", "rt_when")}
+    defs = {k: {kk: vv for kk, vv in p.items() if kk not in ("x-solidcraft-visible-when", "x-solidcraft-defaults", "x-solidcraft-section", "rt_when", "rt_rules")}
             for k, p in props.items() if k != "typ"}
 
     def type_entry(t, title):
@@ -473,6 +499,10 @@ def build():
                 f["x-solidcraft-section"] = sections[key]
             if p.get("rt_when"):
                 f["x-solidcraft-visible-when"] = p["rt_when"]
+            for tc, rc in p.get("rt_rules", []):
+                if matches(tc, t):
+                    f["x-solidcraft-visible-when"] = rc
+                    break
             fields[key] = f
         first_sections(fields)
         return {

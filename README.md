@@ -6,12 +6,14 @@
 
 Finger-jointed boxes for the laser cutter, modelled on [boxes.py](https://boxes.hackerspace-bamberg.de),
 right inside [SolidCraft](https://solidcraft.io): as a true-to-size 3D model (every panel its own body,
-assembled) and as a flat laser layout in a sketch, with kerf compensation. 23 designs plus a kerf test,
-including flex boxes with living hinges and a shutter box.
+assembled) and as a flat laser layout in a sketch, with kerf compensation. 24 designs plus a kerf test,
+including flex boxes with a flex lid as in boxes.py, rounded boxes with living hinges and a shutter box.
 
 ![More designs](docs/new-types.png)
 
-![Flex boxes and sloped floors](docs/flex-types.png)
+![Flex boxes: front panel, flap, all round, capsule, double door](docs/flexbox-forms.png)
+
+![Rounded flex boxes and sloped floors](docs/flex-types.png)
 
 ## Install
 
@@ -36,7 +38,7 @@ SolidCraft then offers new releases as updates on its own.
 ## Usage
 
 The Model tab gets exactly one button, **Laser-Box**. It opens a window, **What to build?**, with
-preview tiles (25 tiles, so scroll): the 24 types and, as the last tile, **Lay out
+preview tiles (26 tiles, so scroll): the 25 types and, as the last tile, **Lay out
 laser sheets**. **Next** opens the form of the chosen item with exactly its fields (sections can be
 collapsed). **Create** builds it; the preview shows it while you type. The files for the laser are
 written by **File › Export › Laser sheets**: SolidCraft opens the save dialog only from there, so the
@@ -66,7 +68,8 @@ in both packages, so scripts work with either; only texts, part names and reply 
 | **Rack enclosure 10″ / 19″** | `rack` | front panel with slots for cage nuts, the case behind it fits between the rails (Rack10/19Box) |
 | **Rack for Raspberry Pi & co.** | `pirack` | U-frame with shelves, hole pattern for Pi 3/4/5 or Pi Zero (SBCMicroRack) |
 | **Gridfinity base plate** | `gridfinity` | 42 mm grid plate with openings, base plate and optional magnet holes (GridfinityBase) |
-| **Flex box with rounded corners** | `flexbox` | bent wall with living hinges at the corners, round or chamfered (FlexBox, RoundedBox, AngledBox) |
+| **Flex box with flex lid** | `flexbox` | side parts with the profile, around them a finger-jointed flex strip whose free part is the lid; five designs (FlexBox, FlexBox2, FlexBox4, FlexBox5, DoubleFlexDoorBox) |
+| **Box with rounded corners (flex)** | `rundbox` | vertical corners as living hinges, round or chamfered (RoundedBox, AngledBox) |
 | **Round tin** | `dose` | the whole wall is a living hinge |
 | **Polygon box** | `vieleck` | 3 to 12 corners, rounded (RegularBox) |
 | **Heart box** | `herz` | heart shape; the wall also bends into the notch (HeartBox) |
@@ -85,12 +88,31 @@ limits run from 0° (closed) to the real stop where the back of the lid touches 
 measures it after building with `joint.find_limits` and reports it (`joint.opening_deg`, 169.5° for the
 default box). A positive angle lifts the front of the lid. Open it with **Assemble › Drive Joints**.
 
-### Flex boxes (living hinge)
+### Flex box with flex lid
 
-For `flexbox`, `dose`, `vieleck`, `herz` and `sarg` the wall is a strip that bends around the outline.
+Like the FlexBox generators of boxes.py: two flat **side parts** carry the profile of the box, a **flex
+strip** runs around them and is fixed to the side parts with finger joints. The part of the strip without
+fingers is the **lid**: it opens by bending at the flex arc and clicks shut with a **latch** (a nose on the
+side part, a notch in the strip; **latch length** 0 = 8 × the thickness).
+
+| Design | boxes.py | Build |
+|---|---|---|
+| Rounded top, lid down to the front panel | FlexBox2 | bottom and front panel finger-jointed; the lid runs over both top arcs and ends with the latch on the front panel |
+| Rounded top, the whole front opens | FlexBox4 | as above without a front panel: the flap reaches down past the bottom, latch at the bottom |
+| All corners round | FlexBox | no bottom plate, the strip runs all the way round |
+| Capsule | FlexBox5 | profile of two circles (**back / front diameter**) with tangents; the height follows from them |
+| Two doors | DoubleFlexDoorBox | lying down: bottom and top carry the outline, two doors open towards the middle at the front |
+
+Width is the distance between the side parts (for the double door the width of the outline), **corner
+radius** the bend radius (at least 2 × the thickness). Pre-bend the strip gently, slot it into the side
+parts and glue it at the fingers; the lid stays free.
+
+### Rounded flex boxes (living hinge)
+
+For `rundbox`, `dose`, `vieleck`, `herz` and `sarg` the wall is a strip that bends around the outline.
 Where it bends it has a slit pattern (living hinge): columns at the **slit row spacing** (default
-1.5 mm), interrupted by **bridges** (3 mm), every other column shifted by half a pitch. The slits are
-**cut**, not engraved. Tightest bend radius: 2 × the material thickness.
+1.5 mm), interrupted by **bridges** (3 mm), every other column shifted by half a pitch; those columns run open through both edges (as in boxes.py) so
+the edge strips can bend too. At tabs and notches they stay closed. The slits are **cut**, not engraved. Tightest bend radius: 2 × the material thickness.
 
 - **Wall pieces**: the wall is split into pieces that butt against each other (default: at least 2, each
   at most about 38 cm so they fit on A3). The first seam sits in the middle of the longest straight.
@@ -239,7 +261,9 @@ comb it created. The numbers are only in the laser layout, not in the 3D model.
 - Pi rack: **Board** (Pi 3/4/5 or Pi Zero), **Levels**, **Level spacing**.
 - Gridfinity: **Cells across / deep** (42 mm each), **Opening per cell**, **Base plate underneath**,
   **Magnet holes (6 × 2 mm)** (only with the base plate, where they sit).
-- Flex boxes: **lid**, **corner radius** (for the heart: the tip), for the flex box round or chamfered
+- Flex box: **design**, **corner radius**, **latch length**, for the capsule **back / front diameter**;
+  **slit row spacing**, **bridge width**.
+- Rounded flex boxes: **lid**, **corner radius** (for the heart: the tip), for the rounded box round or chamfered
   **corners**, for the polygon the number of **corners**; **slit row spacing**, **bridge width**,
   **wall pieces** (0 = automatic).
 - Shutter box: **corner radius** of the front edge, **front height**, **clearance** in the groove, slit pattern.
@@ -320,7 +344,7 @@ done
 ```
 
 The test cases (`<package>/tests/*.json`) cover every type, cutouts including their error messages,
-and the sheet formats: 56 in the German package, 30 in the English one, 7 and 4 in the export packages.
+and the sheet formats: 64 in the German package, 32 in the English one, 7 and 4 in the export packages.
 
 Two Cargo features pick the variant: `en` the language (every text sits side by side as
 `t!("deutsch", "english")`) and `exporter` the export plugin (WIT world `exporter-plugin` instead of
@@ -350,7 +374,8 @@ The release carries all four zips.
 | `laser-box-src/src/boxes.rs` | basic types, walls, compartments, the kerf test and dispatch to all types |
 | `laser-box-src/src/extra.rs` | the further designs: slip-over lid, base plate, crate, divider tray, insert, corner, sloped, enclosure, rack, Pi rack, Gridfinity |
 | `laser-box-src/src/cutouts.rs` | cutouts: syntax, fan/NEMA hole patterns, checks for margin and collisions |
-| `laser-box-src/src/flex.rs` | flex boxes: outlines of lines and arcs, wall band, strips with tabs and living hinge, shutter box |
+| `laser-box-src/src/flexlid.rs` | flex box with flex lid: profiles of the five designs, side parts with fingers and latch nose, strip with notches |
+| `laser-box-src/src/flex.rs` | rounded flex boxes: outlines of lines and arcs, wall band, strips with tabs and living hinge, shutter box |
 | `laser-box-src/src/trays.rs` | small parts tray with ramps and bin shelf with sloped fronts |
 | `laser-box-src/src/nest.rs` | Laser sheets: read sketches, chain edges, group parts, lay them out (MaxRects), write DXF/SVG/ZIP |
 | `laser-box-src/src/plan.rs` | form values → SolidCraft commands (sketch, SVG import, extrusion), sheet formats |
