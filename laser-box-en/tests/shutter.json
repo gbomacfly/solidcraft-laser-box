@@ -1,0 +1,1 @@
+{"entry": "rollladen", "params": {}, "expect": {"reply": {"result": {"part_count": 10}}, "model": {"body_count": 10}}}

@@ -6,9 +6,12 @@
 
 Fingerzinken-Boxen für den Lasercutter, nach dem Vorbild von [boxes.py](https://boxes.hackerspace-bamberg.de),
 direkt in SolidCraft: als maßhaltiges 3D-Modell (jede Platte ein eigener Körper, zusammengesteckt)
-und als flaches Laser-Layout in einer Skizze, mit Kerf-Ausgleich. 15 Bauarten plus Kerftest.
+und als flaches Laser-Layout in einer Skizze, mit Kerf-Ausgleich. 23 Bauarten plus Kerftest, darunter
+Flex-Boxen mit Lebendscharnier und eine Rollladenbox.
 
 ![Weitere Bauarten](docs/neue-typen.png)
+
+![Flex-Boxen und schräge Böden](docs/flex-typen.png)
 
 ## Installieren
 
@@ -34,7 +37,7 @@ In SolidCraft (ab 0.61) **Einstellungen › Plugins** öffnen und von GitHub ins
 ## Bedienung
 
 Im Model-Tab gibt es genau einen Knopf, **Laser-Box**. Er öffnet ein Fenster mit **Was bauen?**
-und Vorschaubildern (bei 17 Kacheln eventuell scrollen): die 16 Typen und als letzte Kachel
+und Vorschaubildern (bei 25 Kacheln scrollen): die 24 Typen und als letzte Kachel
 **Laser-Platten anlegen**. **Weiter** öffnet das Formular des gewählten Eintrags mit genau seinen
 Feldern (Abschnitte lassen sich zuklappen). **Erzeugen** baut ihn, die Vorschau zeigt ihn schon beim
 Eintippen. Die Dateien für den Laser schreibt **Datei › Exportieren › Laser-Platten**: SolidCraft
@@ -63,6 +66,14 @@ Tabelle, z. B. `laser-box.geschlossen` oder `laser-box.gridfinity`.
 | **Rack-Gehäuse 10″ / 19″** | `rack` | Frontplatte mit Langlöchern für Käfigmuttern, Gehäuse dahinter passt zwischen die Schienen (Rack10/19Box) |
 | **Rack für Raspberry Pi & Co.** | `pirack` | U-Rahmen mit Etagen, Bohrbild für Pi 3/4/5 oder Pi Zero (SBCMicroRack) |
 | **Gridfinity-Grundplatte** | `gridfinity` | Rasterplatte 42 mm mit Öffnungen, Bodenplatte und optional Magnetlöcher (GridfinityBase) |
+| **Flex-Box mit runden Ecken** | `flexbox` | gebogene Wand mit Lebendscharnier an den Ecken, rund oder abgeschrägt (FlexBox, RoundedBox, AngledBox) |
+| **Runde Dose** | `dose` | ganze Wand als Lebendscharnier |
+| **Vieleck-Box** | `vieleck` | 3 bis 12 Ecken, verrundet (RegularBox) |
+| **Herz-Box** | `herz` | Herzform; die Wand biegt sich auch in die Kerbe (HeartBox) |
+| **Sarg-Box** | `sarg` | sechseckige Sargform (Coffin) |
+| **Rollladenbox** | `rollladen` | Deckel ist ein biegsamer Rollladen in einer Nut der doppelten Seitenwände (ShutterBox) |
+| **Kleinteile-Schale mit Rampen** | `rampenschale` | offene Fächerschale mit schräger Rampe je Fach (SmallPartsTray) |
+| **Fächerregal mit schrägen Fronten** | `faecherregal` | aufrechtes Regal aus Fächern, jede Front nach vorn geneigt (BinTray) |
 | **Kerftest** | `kerftest` | Prüfkamm mit vorkompensierten Schlitzen und Messstreifen aus 10 Stäben |
 
 ### Scharnier als Gelenk
@@ -73,7 +84,46 @@ Deckel lässt sich damit im Entwurf am Gelenk aufziehen, per `joint.drive` öffn
 Bewegungsstudie animieren. Die Grenze des Gelenks reicht von 0° (zu) bis zum echten Anschlag, an dem
 der Deckel hinten den Korpus berührt; das Plugin misst ihn nach dem Bauen mit `joint.find_limits` und
 nennt ihn in der Rückmeldung (`gelenk.oeffnung_grad`, bei der Standardbox 169,5°). Ein positiver Winkel
-hebt den Deckel vorne an.
+hebt den Deckel vorne an. Öffnen lässt er sich über **Zusammenbau › Gelenke antreiben** (Drive Joints).
+
+### Flex-Boxen (Lebendscharnier)
+
+Bei `flexbox`, `dose`, `vieleck`, `herz` und `sarg` ist die Wand ein Streifen, der sich um den Umriss
+biegt. Wo er sich biegt, hat er ein Schlitzmuster (Lebendscharnier): Spalten im **Abstand der
+Schlitzreihen** (Standard 1,5 mm), unterbrochen von **Stegen** (3 mm), jede zweite Spalte um eine halbe
+Teilung versetzt. Die Schlitze werden **geschnitten**, nicht graviert. Engster Biegeradius: 2 ×
+Materialstärke.
+
+- **Wandstücke**: Die Wand ist in Stücke geteilt, die stumpf aneinanderstoßen (Standard: mindestens 2,
+  je höchstens etwa 38 cm, damit sie auf A3 passen). Die erste Fuge liegt mitten auf der längsten Geraden.
+- **Laschen** an Unter- und Oberkante greifen in Aussparungen am Rand von Boden und Deckel und sitzen
+  dort bündig; ihre Breite ist die **Fingerbreite** (0 = doppelte Materialstärke).
+- **Deckel**: *aufgelegt* (Deckelplatte plus kleinere Einlage darunter, die innen in die Wand greift;
+  **Spiel** ist die Luft dazu), *fest* (mit Laschen wie der Boden) oder *ohne*.
+- Im 3D-Modell ist jedes Wandstück ein gebogener Körper samt Laschen; die Laserform ist der flache
+  Streifen. Die Länge wird auf der Mittellinie gemessen, wo sich das Holz beim Biegen nicht dehnt.
+
+Das Holz vorsichtig vorbiegen; bei engen Radien hilft leichtes Anfeuchten.
+
+### Rollladenbox
+
+Die Seiten sind doppelt: außen eine volle Platte, innen ein **Rand** (Ring) und ein **Kern**. Zwischen
+beiden bleibt eine Nut (Materialstärke + Spiel), in der der **Rollladen** läuft, ein Streifen mit
+Lebendscharnier über die ganze Länge. Geschlossen liegt er auf der festen **Front** (Fronthöhe, Standard
+ein Drittel) und läuft über die gerundete Vorderkante (**Eckenradius**, Standard 40 mm) bis nach hinten;
+geöffnet verschwindet er innen an der Rückseite nach unten. Kern und Rand auf die Außenwände leimen, den
+Rollladen von hinten unten einfädeln, eine kleine Griffleiste vorn aufleimen.
+
+### Schräge Böden
+
+- **Kleinteile-Schale** (`rampenschale`): offene Schale mit Fächern; in jedem Fach liegt vorn, hinten
+  oder an beiden Seiten eine Rampe (**Winkel** 15–75°, **Rampenhöhe** 0 = halbe Höhe), über die sich
+  Schrauben oder Spielsteine herausschieben lassen.
+- **Fächerregal** (`faecherregal`): aufrecht stehende Fächerschale; **Reihen** gibt die Fachhöhen von
+  unten nach oben an (z. B. `60*3`), **Fächer in der Breite** die Spalten. Jede Zelle bekommt eine nach
+  vorn geneigte Front (**Winkel** 0–45°, Standard 20°).
+
+Beide Platten werden eingeleimt; sie liegen ohne Zapfen zwischen den Teilern.
 
 Boxen mit Boden und Wänden können **Fächer** bekommen: Teiler mit Zapfen in Boden und Wänden, über
 Kreuz halb eingeschlitzt. Alle Typen mit Wänden können **Ausschnitte** bekommen (siehe unten).
@@ -167,7 +217,8 @@ Kamms. Die Zahlen stehen nur im Laser-Layout, nicht im 3D-Modell.
 - **Breite / Tiefe / Höhe**: Innenmaße (wie boxes.py). Mit *Maße sind Außenmaße* passt das ganze Teil
   genau in diese Maße, samt Deckel, Lagerauge des Scharniers und überstehender Grundplatte; bei der
   schrägen Box werden die Eckhöhen entsprechend umgerechnet.
-  Rack, Pi-Rack und Gridfinity haben feste bzw. eigene Maße und blenden sie aus.
+  Rack, Pi-Rack und Gridfinity haben feste bzw. eigene Maße und blenden sie aus. Dose und Vieleck nehmen
+  einen **Durchmesser**, das Herz nur die Breite, das Fächerregal die **Reihen** statt der Höhe.
 - **Materialstärke**, **Fingerbreite** (0 = doppelte Stärke).
 - **Schnittbreite (Kerf)**: die Laserfuge. Nur das Laser-Layout wird um die halbe Fuge
   vergrößert (Außenkonturen größer, Löcher kleiner); das 3D-Modell bleibt maßhaltig.
@@ -192,6 +243,15 @@ Kamms. Die Zahlen stehen nur im Laser-Layout, nicht im 3D-Modell.
 - Pi-Rack: **Board** (Pi 3/4/5 oder Pi Zero), **Etagen**, **Etagenabstand**.
 - Gridfinity: **Felder in der Breite / Tiefe** (je 42 mm), **Öffnung je Feld**, **Bodenplatte darunter**,
   **Magnetlöcher (6 × 2 mm)** (nur mit Bodenplatte, dort sitzen sie).
+- Flex-Boxen: **Deckel**, **Eckenradius** (beim Herz die Spitze), bei der Flex-Box **Ecken** rund oder
+  abgeschrägt, beim Vieleck die Zahl der **Ecken**; **Abstand der Schlitzreihen**, **Stegbreite**,
+  **Wandstücke** (0 = automatisch).
+- Rollladenbox: **Eckenradius** der Vorderkante, **Fronthöhe**, **Spiel** in der Nut, Schlitzmuster.
+- Kleinteile-Schale: **Rampen** (vorn, hinten, beide), **Winkel**, **Rampenhöhe**.
+- Fächerregal: **Reihen**, **Fächer in der Breite**, **Winkel** und **Höhe** der Fronten.
+
+Ein Lauf darf höchstens 250 SolidCraft-Befehle absetzen (etwa 60 Teile); bei sehr vielen Fächern meldet
+das Plugin das und schlägt vor, 3D-Modell und Laser-Layout getrennt zu erzeugen.
 
 Jeder Lauf ist ein Rückgängig-Schritt. Weitere Boxen landen automatisch rechts neben den
 vorhandenen; ist der Name schon vergeben, wird nummeriert (Box, Box 2, …).
@@ -230,7 +290,9 @@ Anschauen und Prüfen im Entwurf. Ein neuer Lauf mit demselben Namen ersetzt die
 
 Die Verteilung arbeitet mit den umschließenden Rechtecken der Teile (MaxRects, mehrere
 Sortierungen, die beste gewinnt). Was sich im Layout berührt, bleibt zusammen, etwa die Stäbe
-des Kerf-Messstreifens; offene Linien innerhalb eines Teils (Markierungen) bleiben bei ihm. Ein
+des Kerf-Messstreifens; offene Linien innerhalb eines Teils bleiben bei ihm. Kurze Striche (unter 6 mm,
+etwa die Kerftest-Zahlen) gelten als Markierung (`MARK`), längere wie die Schlitze des Lebendscharniers
+werden geschnitten. Ein
 Teil, das nicht auf die Platte passt, wird mit Größe gemeldet.
 
 Einzelne Layouts lassen sich weiterhin direkt exportieren: Kontextmenü der Skizze oder
@@ -264,7 +326,7 @@ done
 ```
 
 Die Testfälle (`<paket>/tests/*.json`) decken jeden Typ, Ausschnitte samt Fehlermeldungen und die
-Plattenformate ab: 43 im deutschen, 22 im englischen Paket, 7 und 4 in den Export-Paketen.
+Plattenformate ab: 56 im deutschen, 30 im englischen Paket, 7 und 4 in den Export-Paketen.
 
 Zwei Cargo-Features wählen die Variante: `en` die Sprache (alle Texte stehen als
 `t!("deutsch", "english")` nebeneinander) und `exporter` das Export-Plugin (WIT-Welt
@@ -294,6 +356,8 @@ Die CI baut und testet jeden Push. Ein Release entsteht so: Version in `gen_mani
 | `laser-box-src/src/boxes.rs` | Grundtypen, Wände, Fächer, Kerftest und die Verteilung auf alle Typen |
 | `laser-box-src/src/extra.rs` | die weiteren Bauarten: Stülpdeckel, Sockel, Kiste, Trennschale, Einsatz, Winkel, Schräg, Gehäuse, Rack, Pi-Rack, Gridfinity |
 | `laser-box-src/src/cutouts.rs` | Ausschnitte: Syntax, Lüfter-/NEMA-Bohrbilder, Prüfung auf Rand und Kollision |
+| `laser-box-src/src/flex.rs` | Flex-Boxen: Umrisse aus Geraden und Bögen, Wandband, Streifen mit Laschen und Lebendscharnier, Rollladenbox |
+| `laser-box-src/src/trays.rs` | Kleinteile-Schale mit Rampen und Fächerregal mit schrägen Fronten |
 | `laser-box-src/src/nest.rs` | Laser-Platten: Skizzen lesen, Kanten verketten, Teile gruppieren, auf Platten verteilen (MaxRects), DXF/SVG/ZIP schreiben |
 | `laser-box-src/src/plan.rs` | Formularwerte → SolidCraft-Befehle (Skizze, SVG-Import, Extrusion), Plattenformate |
 | `laser-box-src/src/lib.rs` | die Wasm-Komponenten (WIT `craft:plugin@0.2.0`): Befehle und Exporter |

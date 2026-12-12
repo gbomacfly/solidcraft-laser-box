@@ -1,5 +1,19 @@
 # Changelog / Änderungen
 
+## 0.8.0
+- Flex boxes with living hinges: **flex box** (round or chamfered corners), **round tin**, **polygon box** (3–12 corners), **heart box**, **coffin box**. The wall is a bent strip with a slit pattern in the bends, split into pieces that fit on A3; tabs sit flush in notches of the bottom and lid. Lid loose (with insert), fixed or none. In the 3D model the wall pieces are bent bodies.
+- **Shutter box**: the lid is a flexible shutter running in a groove of the double side walls over the rounded front edge.
+- Sloped floors: **small parts tray with ramps** and **bin shelf with sloped fronts**.
+- Export: short open strokes (kerf test numbers) go on MARK, longer open lines (living hinge slits) are cut.
+- Sketch coordinates are written with 6 decimals instead of 4 (avoids tolerance gaps in the 3D joins). Bounding boxes of arcs are now exact.
+- Hinged box: the reply points to Assemble › Drive Joints instead of dragging.
+- Flex-Boxen mit Lebendscharnier: **Flex-Box** (runde oder abgeschrägte Ecken), **runde Dose**, **Vieleck-Box** (3–12 Ecken), **Herz-Box**, **Sarg-Box**. Die Wand ist ein gebogener Streifen mit Schlitzmuster in den Biegungen, geteilt in Stücke, die auf A3 passen; Laschen sitzen bündig in Aussparungen von Boden und Deckel. Deckel aufgelegt (mit Einlage), fest oder ohne. Im 3D-Modell sind die Wandstücke gebogene Körper.
+- **Rollladenbox**: Der Deckel ist ein biegsamer Rollladen, der in einer Nut der doppelten Seitenwände über die runde Vorderkante läuft.
+- Schräge Böden: **Kleinteile-Schale mit Rampen** und **Fächerregal mit schrägen Fronten**.
+- Export: kurze offene Striche (Kerftest-Zahlen) kommen auf MARK, längere offene Linien (Schlitze des Lebendscharniers) werden geschnitten.
+- Skizzen-Koordinaten mit 6 statt 4 Nachkommastellen (vermeidet Toleranzlücken beim Zusammenfügen im 3D). Umschließende Rechtecke von Bögen sind jetzt exakt.
+- Scharnierbox: Die Rückmeldung verweist auf Zusammenbau › Gelenke antreiben statt aufs Ziehen.
+
 ## 0.7.3
 - Fixed *Sizes are outer sizes*: the whole part now fits exactly into width × depth × height for every type. Before, the hinged and slip-over lids, the base plate and the sloped box came out larger (the lid cheeks, hinge lugs and the overhang were not counted, and the corner heights of the sloped box were not converted).
 - Cutouts on `top` now also work on the sliding and hinged lid; sizes may use a decimal comma.

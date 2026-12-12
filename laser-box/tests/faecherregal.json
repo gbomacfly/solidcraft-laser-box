@@ -1,0 +1,1 @@
+{"entry": "faecherregal", "params": {"faecher_x": "50*3", "tiefe": 80}, "expect": {"reply": {"result": {"anzahl_teile": 18, "fronten": {"anzahl": 9}}}, "model": {"body_count": 18}}}

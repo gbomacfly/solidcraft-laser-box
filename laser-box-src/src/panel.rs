@@ -238,6 +238,10 @@ pub struct Panel {
     pub custom: Option<Shape>,
     /// Wand der Box (für Ausschnitte); None bei Deckeln, Teilern, Schienen …
     pub role: Option<Wall>,
+    /// 3D-Körper, wenn er nicht die flach extrudierte Laserform ist (z. B. gebogene Flex-Wand):
+    /// je Stück Ebene, Profile und Extrusionstiefe entlang `w`; das erste ist der Körper, die
+    /// weiteren werden angefügt.
+    pub solid: Option<Vec<(Place, Vec<Shape>, f64)>>,
 }
 
 impl Panel {
@@ -254,12 +258,21 @@ impl Panel {
             place,
             custom: None,
             role: None,
+            solid: None,
         }
     }
 
     /// Ein einfaches Rechteck ohne Zinken.
     pub fn plate(name: &str, w: f64, h: f64, t: f64, place: Place) -> Panel {
         Panel::new(name, w, h, t, place)
+    }
+
+    /// Die Stücke des 3D-Körpers: (Ebene, Profile, Tiefe entlang w).
+    pub fn solids(&self) -> Vec<(Place, Vec<Shape>, f64)> {
+        match &self.solid {
+            Some(v) => v.iter().map(|(pl, sh, d)| (*pl, sh.iter().map(Shape::normalized).collect(), *d)).collect(),
+            None => vec![(self.place, vec![self.shape()], self.t)],
+        }
     }
 
     pub fn shape(&self) -> Shape {

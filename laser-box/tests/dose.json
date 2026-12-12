@@ -1,0 +1,1 @@
+{"entry": "dose", "params": {"durchmesser": 100, "wandteile": 3}, "expect": {"reply": {"result": {"aussenmass_mm": [106.0, 106.0, 66.0], "wand": {"stuecke": 3}}}, "model": {"body_count": 6}}}

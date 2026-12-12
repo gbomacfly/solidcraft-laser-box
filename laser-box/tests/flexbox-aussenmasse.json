@@ -1,0 +1,1 @@
+{"entry": "flexbox", "params": {"aussenmasse": true, "breite": 150, "tiefe": 120, "hoehe": 90, "ausgabe": "3d"}, "expect": {"reply": {"result": {"aussenmass_mm": [150.0, 120.0, 90.0]}}}}

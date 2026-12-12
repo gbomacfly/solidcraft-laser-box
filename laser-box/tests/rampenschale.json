@@ -1,0 +1,1 @@
+{"entry": "rampenschale", "params": {"faecher_x": "40*3"}, "expect": {"reply": {"result": {"anzahl_teile": 10, "rampen": {"anzahl": 3}}}, "model": {"body_count": 10}}}

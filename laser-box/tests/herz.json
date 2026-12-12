@@ -1,0 +1,1 @@
+{"entry": "herz", "params": {"deckel": "keiner"}, "expect": {"reply": {"result": {"anzahl_teile": 3}}, "model": {"body_count": 3}}}

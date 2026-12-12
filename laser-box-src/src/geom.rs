@@ -169,13 +169,35 @@ impl Contour {
         out
     }
 
+    /// Umschließendes Rechteck, Bögen exakt (Knoten plus die Extrempunkte, die ein Bogen überstreicht).
     pub fn bbox(&self) -> (P, P) {
-        let pts = self.polyline(16);
         let mut lo = p(f64::MAX, f64::MAX);
         let mut hi = p(f64::MIN, f64::MIN);
-        for q in pts {
+        let mut add = |q: P| {
             lo = p(lo.x.min(q.x), lo.y.min(q.y));
             hi = p(hi.x.max(q.x), hi.y.max(q.y));
+        };
+        let n = self.nodes.len();
+        for i in 0..n {
+            let a = self.nodes[i];
+            add(a.p);
+            if let Some((c, ccw)) = a.arc {
+                let b = self.nodes[(i + 1) % n].p;
+                let r = a.p.dist(c);
+                let a0 = (a.p.y - c.y).atan2(a.p.x - c.x);
+                let a1 = (b.y - c.y).atan2(b.x - c.x);
+                let mut sweep = if ccw { a1 - a0 } else { a0 - a1 };
+                while sweep <= 1e-9 {
+                    sweep += std::f64::consts::TAU;
+                }
+                for k in 0..4 {
+                    let ang = k as f64 * std::f64::consts::FRAC_PI_2;
+                    let d = if ccw { ang - a0 } else { a0 - ang }.rem_euclid(std::f64::consts::TAU);
+                    if d <= sweep {
+                        add(p(c.x + r * ang.cos(), c.y + r * ang.sin()));
+                    }
+                }
+            }
         }
         (lo, hi)
     }
@@ -290,7 +312,7 @@ impl Contour {
             return;
         }
         let f = |v: f64| {
-            let r = (v * 10000.0).round() / 10000.0;
+            let r = (v * 1_000_000.0).round() / 1_000_000.0;
             if r == 0.0 { 0.0 } else { r }
         };
         let _ = write!(s, "M{} {}", f(self.nodes[0].p.x), f(-self.nodes[0].p.y));
@@ -376,10 +398,10 @@ impl Shape {
         }
         let _ = write!(s, "<path d=\"{d}\"/>");
         for &(a, b) in &self.lines {
-            let _ = write!(s, "<path d=\"M{:.4} {:.4} L{:.4} {:.4}\"/>", a.x, -a.y, b.x, -b.y);
+            let _ = write!(s, "<path d=\"M{:.6} {:.6} L{:.6} {:.6}\"/>", a.x, -a.y, b.x, -b.y);
         }
         for &(c, r) in &self.circles {
-            let _ = write!(s, "<circle cx=\"{:.4}\" cy=\"{:.4}\" r=\"{:.4}\"/>", c.x, -c.y, r);
+            let _ = write!(s, "<circle cx=\"{:.6}\" cy=\"{:.6}\" r=\"{:.6}\"/>", c.x, -c.y, r);
         }
     }
 

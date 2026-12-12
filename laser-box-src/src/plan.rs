@@ -70,9 +70,15 @@ pub fn params_from(kind: Kind, v: &Value) -> Result<Params, (String, String)> {
     let sy = boxes::parse_sections(text(v, "faecher_y", fy)).map_err(e("faecher_y"))?;
     Ok(Params {
         kind,
-        x: num(v, "breite", 100.0).map_err(e("breite"))?,
-        y: num(v, "tiefe", 80.0).map_err(e("tiefe"))?,
-        h: num(v, "hoehe", 60.0).map_err(e("hoehe"))?,
+        x: match kind {
+            Kind::Round => num(v, "durchmesser", 80.0).map_err(e("durchmesser"))?,
+            Kind::Polygon => num(v, "durchmesser", 120.0).map_err(e("durchmesser"))?,
+            Kind::Heart => num(v, "breite", 120.0).map_err(e("breite"))?,
+            Kind::Coffin => num(v, "breite", 80.0).map_err(e("breite"))?,
+            _ => num(v, "breite", 100.0).map_err(e("breite"))?,
+        },
+        y: num(v, "tiefe", match kind { Kind::Coffin => 180.0, Kind::Shutter => 150.0, _ => 80.0 }).map_err(e("tiefe"))?,
+        h: num(v, "hoehe", if kind == Kind::Shutter { 90.0 } else { 60.0 }).map_err(e("hoehe"))?,
         outside: flag(v, "aussenmasse", false),
         t,
         finger: num(v, "fingerbreite", 0.0).map_err(e("fingerbreite"))?,
@@ -108,6 +114,18 @@ pub fn params_from(kind: Kind, v: &Value) -> Result<Params, (String, String)> {
         base_plate: flag(v, "bodenplatte", true),
         magnets: flag(v, "magnete", false),
         cutouts: crate::cutouts::parse(text(v, "ausschnitte", "")).map_err(e("ausschnitte"))?,
+        corner_r: num(v, "eckenradius", match kind { Kind::Heart => 10.0, Kind::Coffin => 8.0, Kind::Polygon => 10.0, Kind::Shutter => 40.0, _ => 15.0 }).map_err(e("eckenradius"))?,
+        chamfer: text(v, "eckenform", "rund") == "schraeg",
+        lid: crate::flex::lid_from(text(v, "deckel", "abnehmbar")),
+        flex_gap: num(v, "flex_abstand", 1.5).map_err(e("flex_abstand"))?,
+        flex_bridge: num(v, "flex_steg", 3.0).map_err(e("flex_steg"))?,
+        pieces: num(v, "wandteile", 0.0).map_err(e("wandteile"))?.round().clamp(0.0, 12.0) as u32,
+        n_sides: num(v, "ecken", 6.0).map_err(e("ecken"))?.round().clamp(0.0, 64.0) as u32,
+        ramp_angle: num(v, "rampenwinkel", if kind == Kind::BinTray { 20.0 } else { 45.0 }).map_err(e("rampenwinkel"))?,
+        ramp_h: num(v, "rampenhoehe", 0.0).map_err(e("rampenhoehe"))?,
+        ramps: text(v, "rampen", "vorne").to_string(),
+        front_h: num(v, "fronthoehe", 0.0).map_err(e("fronthoehe"))?,
+        rows: boxes::parse_sections(text(v, "reihen", if kind == Kind::BinTray { "60*3" } else { "" })).map_err(e("reihen"))?,
     })
 }
 
@@ -263,6 +281,12 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
         Kind::SbcRack => t!("SBC-Rack", "SBC rack"),
         Kind::Insert => t!("Einsatz", "Insert"),
         Kind::Enclosure => t!("Gehäuse", "Enclosure"),
+        Kind::Round => t!("Dose", "Tin"),
+        Kind::Heart => t!("Herz", "Heart"),
+        Kind::Coffin => t!("Sarg", "Coffin"),
+        Kind::RampTray => t!("Schale", "Tray"),
+        Kind::BinTray => t!("Regal", "Bins"),
+        Kind::Shutter => t!("Rollladenbox", "Shutter box"),
         _ => "Box",
     };
     let name = text(v, "name", default_name).trim().to_string();
@@ -282,33 +306,12 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
     };
     let gap = num(v, "abstand", 3.0).map_err(|m| ("abstand".to_string(), m))?.max(0.0);
     let sheet_w = sheet_size(v, 400.0, 300.0).0.max(20.0);
-    let t = pr.t;
 
     // Formen und Raumlage
     let shapes: Vec<(String, Shape)> = built.panels.iter().map(|pn| (pn.name.clone(), pn.shape())).collect();
     // Weltverschiebung: alles in den positiven Oktanten
-    let mut lo = v3(f64::MAX, f64::MAX, f64::MAX);
-    for (pn, (_, s)) in built.panels.iter().zip(&shapes) {
-        let (a, b) = s.bbox();
-        for q in [p(a.x, a.y), p(b.x, a.y), p(a.x, b.y), p(b.x, b.y)] {
-            for k in [0.0, 1.0] {
-                let wv = pn.place.o.add(pn.place.u.mul(q.x)).add(pn.place.v.mul(q.y)).add(pn.place.w.mul(k * t));
-                lo = v3(lo.x.min(wv.x), lo.y.min(wv.y), lo.z.min(wv.z));
-            }
-        }
-    }
+    let (lo, hi) = boxes::extent(&built.panels);
     let shift = v3(off_x - lo.x, -lo.y, -lo.z);
-    let mut hi = v3(f64::MIN, f64::MIN, f64::MIN);
-    for (pn, (_, s)) in built.panels.iter().zip(&shapes) {
-        let (a, b) = s.bbox();
-        for q in [p(a.x, a.y), p(b.x, a.y), p(a.x, b.y), p(b.x, b.y)] {
-            for k in [0.0, 1.0] {
-                let wv = pn.place.o.add(pn.place.u.mul(q.x)).add(pn.place.v.mul(q.y)).add(pn.place.w.mul(k * t));
-                hi = v3(hi.x.max(wv.x), hi.y.max(wv.y), hi.z.max(wv.z));
-            }
-        }
-    }
-
     let mut parts = Vec::new();
     for (pname, s) in &shapes {
         let (a, b) = s.bbox();
@@ -335,21 +338,25 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
     let emit = |mode: Draw, with_flat: bool| -> Vec<(String, Value)> {
         let mut commands: Vec<(String, Value)> = Vec::new();
         if want_3d {
-            for (pn, (pname, s)) in built.panels.iter().zip(&shapes) {
+            for (pn, (pname, _)) in built.panels.iter().zip(&shapes) {
                 let full = format!("{name} {pname}");
-                let pl = pn.place;
-                let n: V3 = pl.u.cross(pl.v);
-                let dir = if n.dot(pl.w) > 0.0 { "positive" } else { "negative" };
-                commands.push((
-                    "sketch.create".into(),
-                    json!({"plane": {"origin": pl.o.add(shift).arr(), "x_dir": pl.u.arr(), "y_dir": pl.v.arr()}, "name": full}),
-                ));
-                draw(&mut commands, std::slice::from_ref(s), mode);
-                commands.push(("sketch.finish".into(), json!({})));
-                commands.push((
-                    "solid.extrude".into(),
-                    json!({"distance": t, "direction": dir, "operation": "new_body", "body_name": full, "name": full}),
-                ));
+                for (k, (pl, s, depth)) in pn.solids().into_iter().enumerate() {
+                    let n: V3 = pl.u.cross(pl.v);
+                    let dir = if n.dot(pl.w) > 0.0 { "positive" } else { "negative" };
+                    let feat = if k == 0 { full.clone() } else { format!("{full} {}", k + 1) };
+                    commands.push((
+                        "sketch.create".into(),
+                        json!({"plane": {"origin": pl.o.add(shift).arr(), "x_dir": pl.u.arr(), "y_dir": pl.v.arr()}, "name": feat}),
+                    ));
+                    draw(&mut commands, &s, mode);
+                    commands.push(("sketch.finish".into(), json!({})));
+                    let ex = if k == 0 {
+                        json!({"distance": r4(depth), "direction": dir, "operation": "new_body", "body_name": full, "name": feat})
+                    } else {
+                        json!({"distance": r4(depth), "direction": dir, "operation": "join", "targets": [full], "touching": "one_body", "name": feat})
+                    };
+                    commands.push(("solid.extrude".into(), ex));
+                }
             }
             // Scharnier: Korpus und Deckel als Komponenten, dazu das Drehgelenk auf der Stiftachse.
             // Nicht in der Live-Vorschau (dort gibt es keine Befehlsgruppen und nur Linienzüge).
@@ -400,8 +407,8 @@ pub fn plan(entry: &str, v: &Value, ctx: &Ctx) -> Result<Plan, (String, String)>
         reply["gelenk"] = json!({
             "name": joint, "korpus": body, "deckel": lid, "oeffnung_grad": hg.open_max,
             "hinweis": t!(
-                "Korpus und Deckel sind Komponenten, verbunden durch ein Drehgelenk auf der Stiftachse. Den Deckel im Browser am Gelenk ziehen oder mit joint.drive öffnen.",
-                "Body and lid are components joined by a revolute joint on the pin axis. Drag the lid at the joint in the browser, or open it with joint.drive."
+                "Korpus und Deckel sind Komponenten, verbunden durch ein Drehgelenk auf der Stiftachse. Öffnen: Zusammenbau › Gelenke antreiben (Drive Joints) oder joint.drive.",
+                "Body and lid are components joined by a revolute joint on the pin axis. To open it: Assemble › Drive Joints, or joint.drive."
             )
         });
         if !ctx.preview {

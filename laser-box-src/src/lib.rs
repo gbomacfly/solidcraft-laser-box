@@ -6,6 +6,8 @@ pub mod boxes;
 pub mod geom;
 pub mod cutouts;
 pub mod extra;
+pub mod flex;
+pub mod trays;
 pub mod nest;
 pub mod panel;
 pub mod plan;

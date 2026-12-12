@@ -640,8 +640,13 @@ pub fn nest(layouts: &[(String, Vec<Item>)], ep: &ExportParams) -> Result<Nested
                         && boxes[k].hi.x < o.hi.x - 1e-6
                         && boxes[k].hi.y < o.hi.y - 1e-6
                 });
-                let open = matches!(it, Item::Poly { closed: false, .. });
-                items.push(Placed { item: it.moved(rot, d), outer: !inner, mark: open && inner });
+                // Markierung (gravieren): kurze offene Striche innerhalb eines Teils, z. B. die
+                // Zahlen des Kerftests. Lange offene Linien (Schlitze des Lebendscharniers) werden geschnitten.
+                let short = match it {
+                    Item::Poly { pts, closed: false } => pts.windows(2).map(|w| w[0].0.dist(w[1].0)).sum::<f64>() < 6.0,
+                    _ => false,
+                };
+                items.push(Placed { item: it.moved(rot, d), outer: !inner, mark: short && inner });
             }
             area += pt.bbox.w() * pt.bbox.h();
         }
@@ -1165,6 +1170,17 @@ mod tests {
         let zip = zip_store(&files);
         assert_eq!(&zip[0..4], &[0x50, 0x4b, 0x03, 0x04]);
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
+
+    #[test]
+    fn long_slits_are_cut_short_strokes_are_marked() {
+        // Lebendscharnier-Schlitz (lang) wird geschnitten, Kerftest-Ziffernstrich (kurz) graviert
+        let line = |a: P, b: P| Item::Poly { pts: vec![(a, 0.0), (b, 0.0)], closed: false };
+        let layouts = vec![("A".to_string(), vec![rect(0.0, 0.0, 60.0, 40.0), line(p(10.0, 5.0), p(10.0, 30.0)), line(p(30.0, 5.0), p(30.0, 8.0))])];
+        let ep = ExportParams { w: 100.0, h: 80.0, margin: 5.0, gap: 3.0, rotate: false, roles: true, prefix: "T".into() };
+        let n = nest(&layouts, &ep).unwrap();
+        let marks: Vec<bool> = n.sheets[0].items.iter().filter(|i| matches!(i.item, Item::Poly { closed: false, .. })).map(|i| i.mark).collect();
+        assert_eq!(marks.iter().filter(|m| **m).count(), 1, "{marks:?}");
     }
 
     #[test]

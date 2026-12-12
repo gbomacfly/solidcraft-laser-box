@@ -23,6 +23,14 @@ pub enum Kind {
     Rack,
     SbcRack,
     Gridfinity,
+    FlexBox,
+    Round,
+    Polygon,
+    Heart,
+    Coffin,
+    RampTray,
+    BinTray,
+    Shutter,
 }
 
 #[derive(Clone, Debug)]
@@ -72,6 +80,21 @@ pub struct Params {
     pub magnets: bool,
     /// Ausschnitte in den Wänden
     pub cutouts: Vec<crate::cutouts::Cutout>,
+    /// Flex-Boxen: Eckenradius, abgeschrägte Ecken, Deckel, Schlitzabstand, Steg, Wandstücke, Ecken
+    pub corner_r: f64,
+    pub chamfer: bool,
+    pub lid: crate::flex::Lid,
+    pub flex_gap: f64,
+    pub flex_bridge: f64,
+    pub pieces: u32,
+    pub n_sides: u32,
+    /// Rampenschale / Fächerregal: Winkel, Höhe (0 = automatisch), Lage der Rampen, Reihenhöhen
+    pub ramp_angle: f64,
+    pub ramp_h: f64,
+    pub ramps: String,
+    pub rows: Vec<f64>,
+    /// Rollladenbox: Höhe der festen Front (0 = ein Drittel)
+    pub front_h: f64,
 }
 
 pub struct Built {
@@ -555,12 +578,15 @@ pub fn extent(panels: &[Panel]) -> (crate::panel::V3, crate::panel::V3) {
     let mut lo = v3(f64::MAX, f64::MAX, f64::MAX);
     let mut hi = v3(f64::MIN, f64::MIN, f64::MIN);
     for pn in panels {
-        let (a, b) = pn.shape().bbox();
-        for q in [p(a.x, a.y), p(b.x, a.y), p(a.x, b.y), p(b.x, b.y)] {
-            for k in [0.0, 1.0] {
-                let w = pn.place.o.add(pn.place.u.mul(q.x)).add(pn.place.v.mul(q.y)).add(pn.place.w.mul(k * pn.t));
-                lo = v3(lo.x.min(w.x), lo.y.min(w.y), lo.z.min(w.z));
-                hi = v3(hi.x.max(w.x), hi.y.max(w.y), hi.z.max(w.z));
+        for (pl, shs, d) in pn.solids() {
+            for (a, b) in shs.iter().map(Shape::bbox) {
+                for q in [p(a.x, a.y), p(b.x, a.y), p(a.x, b.y), p(b.x, b.y)] {
+                    for k in [0.0, 1.0] {
+                        let w = pl.o.add(pl.u.mul(q.x)).add(pl.v.mul(q.y)).add(pl.w.mul(k * d));
+                        lo = v3(lo.x.min(w.x), lo.y.min(w.y), lo.z.min(w.z));
+                        hi = v3(hi.x.max(w.x), hi.y.max(w.y), hi.z.max(w.z));
+                    }
+                }
             }
         }
     }
@@ -571,7 +597,9 @@ pub fn extent(panels: &[Panel]) -> (crate::panel::V3, crate::panel::V3) {
 /// Übermaß gemessen (Wände, Deckel, Lagerauge, Grundplatte …) und dann so gebaut, dass das ganze
 /// Teil genau in Breite × Tiefe × Höhe passt. Fachmaße ersetzen Breite bzw. Tiefe weiterhin.
 pub fn build(pr: &Params) -> Result<Built, String> {
-    let sized = !matches!(pr.kind, Kind::KerfTest | Kind::Gridfinity | Kind::Rack | Kind::SbcRack | Kind::Insert);
+    let sized = !matches!(pr.kind, Kind::KerfTest | Kind::Gridfinity | Kind::Rack | Kind::SbcRack | Kind::Insert | Kind::Polygon);
+    // Typen, bei denen die Tiefe nicht vorkommt (Dose, Herz: alles hängt an der Breite)
+    let uses_y = !matches!(pr.kind, Kind::Round | Kind::Heart);
     if !(pr.outside && sized) {
         return build_inner(pr);
     }
@@ -581,13 +609,16 @@ pub fn build(pr: &Params) -> Result<Built, String> {
     let (lo, hi) = extent(&probe.panels);
     let inner_h = match q.corner_h {
         Some(ch) if q.kind == Kind::Uneven => ch.iter().cloned().fold(0.0, f64::max),
+        _ if q.kind == Kind::BinTray && !q.rows.is_empty() => q.rows.iter().sum::<f64>() + (q.rows.len() as f64 - 1.0) * q.t,
         _ => q.h,
     };
     let inner_x = if q.sx.is_empty() { q.x } else { q.sx.iter().sum::<f64>() + (q.sx.len() as f64 - 1.0) * q.t };
     let inner_y = if q.sy.is_empty() { q.y } else { q.sy.iter().sum::<f64>() + (q.sy.len() as f64 - 1.0) * q.t };
     let (dx, dy, dh) = (hi.x - lo.x - inner_x, hi.y - lo.y - inner_y, hi.z - lo.z - inner_h);
     q.x = pr.x - dx;
-    q.y = pr.y - dy;
+    if uses_y {
+        q.y = pr.y - dy;
+    }
     q.h = pr.h - dh;
     if let (Kind::Uneven, Some(ch)) = (q.kind, q.corner_h) {
         q.corner_h = Some(ch.map(|c| c - dh));
@@ -599,10 +630,37 @@ pub fn build(pr: &Params) -> Result<Built, String> {
             format!("Outer size too small: {:.1} × {:.1} × {:.1} mm would be left inside (walls, lid etc. take {:.1} × {:.1} × {:.1} mm)", q.x, q.y, q.h, dx, dy, dh)
         ));
     }
-    build_inner(&q)
+    // Formen, deren Übermaß von der Größe abhängt (Sarg): nachmessen und nachstellen
+    let mut built = build_inner(&q)?;
+    for _ in 0..4 {
+        let (lo, hi) = extent(&built.panels);
+        let (ex, ey) = (hi.x - lo.x - pr.x, hi.y - lo.y - pr.y);
+        let fix_x = q.sx.is_empty() && ex.abs() > 1e-7;
+        let fix_y = uses_y && q.sy.is_empty() && ey.abs() > 1e-7;
+        if !fix_x && !fix_y {
+            break;
+        }
+        if fix_x {
+            q.x -= ex;
+        }
+        if fix_y {
+            q.y -= ey;
+        }
+        built = build_inner(&q)?;
+    }
+    Ok(built)
 }
 
 fn build_inner(pr: &Params) -> Result<Built, String> {
+    if matches!(pr.kind, Kind::FlexBox | Kind::Round | Kind::Polygon | Kind::Heart | Kind::Coffin) {
+        return crate::flex::build(pr);
+    }
+    match pr.kind {
+        Kind::RampTray => return crate::trays::ramp_tray(pr),
+        Kind::BinTray => return crate::trays::bin_tray(pr),
+        Kind::Shutter => return crate::flex::shutter(pr),
+        _ => {}
+    }
     let t = pr.t;
     if !(t >= 0.5 && t <= 20.0) {
         return Err(t!("Materialstärke muss zwischen 0,5 und 20 mm liegen", "Material thickness must be between 0.5 and 20 mm").into());
@@ -884,6 +942,14 @@ pub fn kind_name(k: Kind) -> &'static str {
         Kind::Rack => "rack",
         Kind::SbcRack => "pirack",
         Kind::Gridfinity => "gridfinity",
+        Kind::FlexBox => "flexbox",
+        Kind::Round => "dose",
+        Kind::Polygon => "vieleck",
+        Kind::Heart => "herz",
+        Kind::Coffin => "sarg",
+        Kind::RampTray => "rampenschale",
+        Kind::BinTray => "faecherregal",
+        Kind::Shutter => "rollladen",
     }
 }
 
@@ -892,6 +958,7 @@ pub fn kind_from(name: &str) -> Option<Kind> {
     [
         Kind::Closed, Kind::Open, Kind::Sliding, Kind::Hinge, Kind::KerfTest, Kind::TwoPiece, Kind::Based, Kind::Crate,
         Kind::DividerTray, Kind::Insert, Kind::Half, Kind::Uneven, Kind::Enclosure, Kind::Rack, Kind::SbcRack, Kind::Gridfinity,
+        Kind::FlexBox, Kind::Round, Kind::Polygon, Kind::Heart, Kind::Coffin, Kind::RampTray, Kind::BinTray, Kind::Shutter,
     ]
     .into_iter()
     .find(|k| kind_name(*k) == name)

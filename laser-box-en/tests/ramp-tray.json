@@ -1,0 +1,1 @@
+{"entry": "rampenschale", "params": {"faecher_x": "40*2", "rampen": "beide"}, "expect": {"reply": {"result": {"ramps": {"count": 4}}}}}

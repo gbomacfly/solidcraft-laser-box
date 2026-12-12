@@ -6,9 +6,12 @@
 
 Finger-jointed boxes for the laser cutter, modelled on [boxes.py](https://boxes.hackerspace-bamberg.de),
 right inside [SolidCraft](https://solidcraft.io): as a true-to-size 3D model (every panel its own body,
-assembled) and as a flat laser layout in a sketch, with kerf compensation. 15 designs plus a kerf test.
+assembled) and as a flat laser layout in a sketch, with kerf compensation. 23 designs plus a kerf test,
+including flex boxes with living hinges and a shutter box.
 
 ![More designs](docs/new-types.png)
+
+![Flex boxes and sloped floors](docs/flex-types.png)
 
 ## Install
 
@@ -33,7 +36,7 @@ SolidCraft then offers new releases as updates on its own.
 ## Usage
 
 The Model tab gets exactly one button, **Laser-Box**. It opens a window, **What to build?**, with
-preview tiles (with 17 tiles you may need to scroll): the 16 types and, as the last tile, **Lay out
+preview tiles (25 tiles, so scroll): the 24 types and, as the last tile, **Lay out
 laser sheets**. **Next** opens the form of the chosen item with exactly its fields (sections can be
 collapsed). **Create** builds it; the preview shows it while you type. The files for the laser are
 written by **File › Export › Laser sheets**: SolidCraft opens the save dialog only from there, so the
@@ -63,6 +66,14 @@ in both packages, so scripts work with either; only texts, part names and reply 
 | **Rack enclosure 10″ / 19″** | `rack` | front panel with slots for cage nuts, the case behind it fits between the rails (Rack10/19Box) |
 | **Rack for Raspberry Pi & co.** | `pirack` | U-frame with shelves, hole pattern for Pi 3/4/5 or Pi Zero (SBCMicroRack) |
 | **Gridfinity base plate** | `gridfinity` | 42 mm grid plate with openings, base plate and optional magnet holes (GridfinityBase) |
+| **Flex box with rounded corners** | `flexbox` | bent wall with living hinges at the corners, round or chamfered (FlexBox, RoundedBox, AngledBox) |
+| **Round tin** | `dose` | the whole wall is a living hinge |
+| **Polygon box** | `vieleck` | 3 to 12 corners, rounded (RegularBox) |
+| **Heart box** | `herz` | heart shape; the wall also bends into the notch (HeartBox) |
+| **Coffin box** | `sarg` | hexagonal coffin shape (Coffin) |
+| **Shutter box** | `rollladen` | the lid is a flexible shutter in a groove of the double side walls (ShutterBox) |
+| **Small parts tray with ramps** | `rampenschale` | open tray with compartments and a sloped ramp in each (SmallPartsTray) |
+| **Bin shelf with sloped fronts** | `faecherregal` | upright shelf of bins, each front tilted forward (BinTray) |
 | **Kerf test** | `kerftest` | test comb with pre-compensated slots and a measuring strip of 10 bars |
 
 ### The hinge as a joint
@@ -72,7 +83,45 @@ and joins them with the revolute joint **Box Hinge** right on the pin axis. In t
 drag the lid open at the joint, open it with `joint.drive` or animate it in a motion study. The joint's
 limits run from 0° (closed) to the real stop where the back of the lid touches the body; the plugin
 measures it after building with `joint.find_limits` and reports it (`joint.opening_deg`, 169.5° for the
-default box). A positive angle lifts the front of the lid.
+default box). A positive angle lifts the front of the lid. Open it with **Assemble › Drive Joints**.
+
+### Flex boxes (living hinge)
+
+For `flexbox`, `dose`, `vieleck`, `herz` and `sarg` the wall is a strip that bends around the outline.
+Where it bends it has a slit pattern (living hinge): columns at the **slit row spacing** (default
+1.5 mm), interrupted by **bridges** (3 mm), every other column shifted by half a pitch. The slits are
+**cut**, not engraved. Tightest bend radius: 2 × the material thickness.
+
+- **Wall pieces**: the wall is split into pieces that butt against each other (default: at least 2, each
+  at most about 38 cm so they fit on A3). The first seam sits in the middle of the longest straight.
+- **Tabs** along the bottom and top edges sit flush in notches at the edge of the bottom and lid; their
+  width is the **finger width** (0 = twice the thickness).
+- **Lid**: *loose* (lid plate plus a smaller insert below that fits inside the wall; **clearance** is the
+  play), *fixed* (with tabs like the bottom) or *none*.
+- In the 3D model each wall piece is a bent body including its tabs; the laser shape is the flat strip.
+  Lengths are measured on the centre line, where the wood does not stretch when bent.
+
+Pre-bend the wood gently; slightly dampening it helps with tight radii.
+
+### Shutter box
+
+The sides are double: a full plate outside, and inside a **rim** (ring) and a **core**. Between them a
+groove (thickness + clearance) stays open, in which the **shutter** runs, a strip with a living hinge
+along its whole length. Closed, it rests on the fixed **front** (front height, default a third) and runs
+over the rounded front edge (**corner radius**, default 40 mm) to the back; opened, it disappears
+downwards inside the back. Glue the core and rim onto the outer walls, thread the shutter in from the
+back bottom and glue a small grip strip onto its front.
+
+### Sloped floors
+
+- **Small parts tray** (`rampenschale`): open tray with compartments; each compartment gets a ramp at the
+  front, back or both (**angle** 15–75°, **ramp height** 0 = half the height) to slide out screws or game
+  pieces.
+- **Bin shelf** (`faecherregal`): an upright bin tray; **rows** gives the bin heights from bottom to top
+  (e.g. `60*3`), **compartments across the width** the columns. Each cell gets a forward-tilted front
+  (**angle** 0–45°, default 20°).
+
+Both are glued in; they sit between the dividers without tabs.
 
 Boxes with a bottom and walls can get **compartments**: dividers with tabs into the bottom and walls,
 half-slotted where they cross. Every type with walls can get **cutouts** (see below).
@@ -163,7 +212,8 @@ comb it created. The numbers are only in the laser layout, not in the 3D model.
 - **Width / Depth / Height**: inner sizes (as in boxes.py). With *Sizes are outer sizes* the whole part
   fits exactly into these sizes, including the lid, the hinge lugs and an overhanging base plate; for the
   sloped box the corner heights are converted to match.
-  Rack, Pi rack and Gridfinity have fixed or their own sizes and hide these.
+  Rack, Pi rack and Gridfinity have fixed or their own sizes and hide these. The tin and polygon take a
+  **diameter**, the heart only the width, the bin shelf **rows** instead of the height.
 - **Material thickness**, **Finger width** (0 = twice the thickness).
 - **Kerf (cut width)**: the laser gap. Only the laser layout grows by half the kerf (outer contours
   larger, holes smaller); the 3D model stays true to size.
@@ -189,6 +239,15 @@ comb it created. The numbers are only in the laser layout, not in the 3D model.
 - Pi rack: **Board** (Pi 3/4/5 or Pi Zero), **Levels**, **Level spacing**.
 - Gridfinity: **Cells across / deep** (42 mm each), **Opening per cell**, **Base plate underneath**,
   **Magnet holes (6 × 2 mm)** (only with the base plate, where they sit).
+- Flex boxes: **lid**, **corner radius** (for the heart: the tip), for the flex box round or chamfered
+  **corners**, for the polygon the number of **corners**; **slit row spacing**, **bridge width**,
+  **wall pieces** (0 = automatic).
+- Shutter box: **corner radius** of the front edge, **front height**, **clearance** in the groove, slit pattern.
+- Small parts tray: **ramps** (front, back, both), **angle**, **ramp height**.
+- Bin shelf: **rows**, **compartments across the width**, **angle** and **height** of the fronts.
+
+One run may send at most 250 SolidCraft commands (about 60 parts); with very many compartments the plugin
+says so and suggests creating the 3D model and the laser layout separately.
 
 Each run is one undo step. Further boxes are placed to the right of the existing ones automatically;
 if the name is taken, it gets a number (Box, Box 2, …).
@@ -226,7 +285,8 @@ and check in the design. Running it again with the same name replaces the old sh
 
 The layout works with the parts' bounding rectangles (MaxRects, several sort orders, the best one
 wins). Whatever touches in the layout stays together, such as the bars of the kerf measuring strip;
-open lines inside a part (markings) stay with it. A part too large for the sheet is reported with its
+open lines inside a part stay with it. Short strokes (under 6 mm, such as the kerf test numbers) count
+as markings (`MARK`); longer ones such as the living hinge slits are cut. A part too large for the sheet is reported with its
 size.
 
 Single layouts can still be exported directly: the sketch's context menu, or `sketch.export_dxf`
@@ -260,7 +320,7 @@ done
 ```
 
 The test cases (`<package>/tests/*.json`) cover every type, cutouts including their error messages,
-and the sheet formats: 43 in the German package, 22 in the English one, 7 and 4 in the export packages.
+and the sheet formats: 56 in the German package, 30 in the English one, 7 and 4 in the export packages.
 
 Two Cargo features pick the variant: `en` the language (every text sits side by side as
 `t!("deutsch", "english")`) and `exporter` the export plugin (WIT world `exporter-plugin` instead of
@@ -290,6 +350,8 @@ The release carries all four zips.
 | `laser-box-src/src/boxes.rs` | basic types, walls, compartments, the kerf test and dispatch to all types |
 | `laser-box-src/src/extra.rs` | the further designs: slip-over lid, base plate, crate, divider tray, insert, corner, sloped, enclosure, rack, Pi rack, Gridfinity |
 | `laser-box-src/src/cutouts.rs` | cutouts: syntax, fan/NEMA hole patterns, checks for margin and collisions |
+| `laser-box-src/src/flex.rs` | flex boxes: outlines of lines and arcs, wall band, strips with tabs and living hinge, shutter box |
+| `laser-box-src/src/trays.rs` | small parts tray with ramps and bin shelf with sloped fronts |
 | `laser-box-src/src/nest.rs` | Laser sheets: read sketches, chain edges, group parts, lay them out (MaxRects), write DXF/SVG/ZIP |
 | `laser-box-src/src/plan.rs` | form values → SolidCraft commands (sketch, SVG import, extrusion), sheet formats |
 | `laser-box-src/src/lib.rs` | the Wasm components (WIT `craft:plugin@0.2.0`): commands and exporter |
