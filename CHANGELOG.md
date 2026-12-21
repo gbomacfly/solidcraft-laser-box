@@ -1,5 +1,12 @@
 # Changelog / Änderungen
 
+## 0.9.1
+
+- Ein Plugin-Zip je Release, weil SolidCraft nur aus einem Release mit genau einer Zip installiert:
+  `v<version>` (Boxen, Deutsch), `v<version>-export`, `v<version>-en`, `v<version>-export-en`.
+  One plugin zip per release, because SolidCraft installs only from a release with exactly one zip:
+  `v<version>` (boxes, German), `v<version>-export`, `v<version>-en`, `v<version>-export-en`.
+
 ## 0.9.0
 - New **flex box with flex lid**, built like the FlexBox generators of boxes.py: two side parts carry the profile, a flex strip runs around them, finger-jointed to the sides; the part without fingers is the lid, which opens at the flex arc and clicks shut with a latch. Five designs: rounded top with front panel (FlexBox2), rounded top with flap front (FlexBox4), all corners round (FlexBox), capsule of two arcs (FlexBox5) and two doors (DoubleFlexDoorBox).
 - The 0.8.0 box with a horizontal flex wall is now **box with rounded corners (flex)**, entry `rundbox` (RoundedBox, AngledBox).

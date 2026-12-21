@@ -32,9 +32,20 @@ deshalb wählst du die Sprache über das Paket: `laser-box` + `laser-box-export`
 `-en`-Pakete.
 
 In SolidCraft (ab 0.61) **Einstellungen › Plugins** öffnen und von GitHub installieren:
-`gbomacfly/solidcraft-laser-box`. Oder die Zips aus den
-[Releases](https://github.com/gbomacfly/solidcraft-laser-box/releases) laden und mit
-**Install plugin…** wählen. Neue Releases bietet SolidCraft danach selbst als Update an.
+
+| Paket | Eingabe |
+|---|---|
+| Boxen, Deutsch | `gbomacfly/solidcraft-laser-box` |
+| Export, Deutsch | `gbomacfly/solidcraft-laser-box@v0.9.1-export` |
+| Boxen, Englisch | `gbomacfly/solidcraft-laser-box@v0.9.1-en` |
+| Export, Englisch | `gbomacfly/solidcraft-laser-box@v0.9.1-export-en` |
+
+SolidCraft installiert nur aus einem Release mit genau einer Plugin-Zip. Deshalb hat jede Version vier
+Releases: `v0.9.1` mit den deutschen Boxen ist das neueste Release, SolidCraft bietet es als Update an;
+die anderen drei (nicht als neuestes markiert) enden auf `-export`, `-en` oder `-export-en`. Diese drei
+Pakete melden keine Updates von selbst: für eine neue Version mit dem neuen Tag erneut installieren.
+Oder die Zips aus den [Releases](https://github.com/gbomacfly/solidcraft-laser-box/releases) laden und
+mit **Install plugin…** wählen.
 
 ## Bedienung
 
