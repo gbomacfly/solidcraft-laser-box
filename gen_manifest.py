@@ -6,7 +6,7 @@ language, so each language is its own package. Usage: python3 gen_manifest.py [d
 import json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.7.3"
+VERSION = "0.7.4"
 REPO = "gbomacfly/solidcraft-laser-box"
 
 LANG = "de"

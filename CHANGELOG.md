@@ -1,5 +1,12 @@
 # Changelog / Änderungen
 
+## 0.7.4
+
+- Ein Plugin-Zip je Release, weil SolidCraft nur aus einem Release mit genau einer Zip installiert:
+  `v<version>` (Boxen, Deutsch), `v<version>-export`, `v<version>-en`, `v<version>-export-en`.
+  One plugin zip per release, because SolidCraft installs only from a release with exactly one zip:
+  `v<version>` (boxes, German), `v<version>-export`, `v<version>-en`, `v<version>-export-en`.
+
 ## 0.7.3
 - Fixed *Sizes are outer sizes*: the whole part now fits exactly into width × depth × height for every type. Before, the hinged and slip-over lids, the base plate and the sloped box came out larger (the lid cheeks, hinge lugs and the overhang were not counted, and the corner heights of the sloped box were not converted).
 - Cutouts on `top` now also work on the sliding and hinged lid; sizes may use a decimal comma.
