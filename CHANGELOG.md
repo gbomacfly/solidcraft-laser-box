@@ -2,10 +2,9 @@
 
 ## 0.9.1
 
-- Ein Plugin-Zip je Release, weil SolidCraft nur aus einem Release mit genau einer Zip installiert:
-  `v<version>` (Boxen, Deutsch), `v<version>-export`, `v<version>-en`, `v<version>-export-en`.
-  One plugin zip per release, because SolidCraft installs only from a release with exactly one zip:
-  `v<version>` (boxes, German), `v<version>-export`, `v<version>-en`, `v<version>-export-en`.
+- Release-Notizen und Installationsanleitung: Erstinstallation aus der Zip, danach Updates für alle vier
+  Pakete aus einem Release. Release notes and install guide: first install from the zip, then updates
+  for all four packages from one release.
 
 ## 0.9.0
 - New **flex box with flex lid**, built like the FlexBox generators of boxes.py: two side parts carry the profile, a flex strip runs around them, finger-jointed to the sides; the part without fingers is the lid, which opens at the flex arc and clicks shut with a latch. Five designs: rounded top with front panel (FlexBox2), rounded top with flap front (FlexBox4), all corners round (FlexBox), capsule of two arcs (FlexBox5) and two doors (DoubleFlexDoorBox).

@@ -31,21 +31,12 @@ SolidCraft allows one kind of entry per plugin (commands *or* exporters), so the
 of its own. Plugins get neither translations nor the UI language, so you pick the language by the
 package: `laser-box-en` + `laser-box-export-en`, or the two German ones.
 
-In SolidCraft (0.61 or later) open **Settings › Plugins** and install from GitHub:
+**First install:** download the zip you need from the latest [release](https://github.com/gbomacfly/solidcraft-laser-box/releases) and pick it in SolidCraft
+(0.61 or later) under **Settings › Plugins** with **Install plugin…**. After that SolidCraft offers new
+versions as updates by itself, for every package.
 
-| Package | Enter |
-|---|---|
-| Boxes, English | `gbomacfly/solidcraft-laser-box@v0.9.1-en` |
-| Export, English | `gbomacfly/solidcraft-laser-box@v0.9.1-export-en` |
-| Boxes, German | `gbomacfly/solidcraft-laser-box` |
-| Export, German | `gbomacfly/solidcraft-laser-box@v0.9.1-export` |
-
-SolidCraft installs only from a release with exactly one plugin zip, so each version has four
-releases: `v0.9.1` with the German boxes is the latest release, which SolidCraft offers as an update;
-the other three (not marked as latest) end in `-export`, `-en` or `-export-en`. These three packages do
-not find updates by themselves: install again with the new tag for a new version. Or download the zips
-from the [releases](https://github.com/gbomacfly/solidcraft-laser-box/releases) and pick them with
-**Install plugin…**.
+Installing by GitHub address (`gbomacfly/solidcraft-laser-box`) does not work for this repo: SolidCraft installs that
+way only from a release with exactly one zip, and each release here holds several packages.
 
 ## Usage
 

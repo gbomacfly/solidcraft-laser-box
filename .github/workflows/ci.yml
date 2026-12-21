@@ -1,12 +1,13 @@
-# Builds, checks and tests both packages on every push and pull request. A tag such as v0.4.0
-# also publishes a release with all four packages (German/English, boxes/export),
-# which SolidCraft offers as updates.
+# Builds, checks and tests every package on every push and pull request. A tag such as v1.2.3
+# also publishes one release with all packages. SolidCraft's updater looks in the latest release for
+# <plugin-id>.zip, so every package gets updates. Installing by URL needs a release with exactly one
+# zip, so the first install is from the downloaded zip (Install plugin…).
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ['v*', '!v*-*']
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -104,18 +105,7 @@ jobs:
             exit 1
           fi
 
-      - name: Publish the releases
-        # SolidCraft installs from a release only if it holds exactly one plugin .zip, so each
-        # package gets its own release. The German box package is the latest release (SolidCraft
-        # offers it as an update); the others are full releases marked not latest (SolidCraft
-        # refuses pre-releases), installed with owner/repo@tag.
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" dist/laser-box.zip --verify-tag --latest \
-            --title "Laser-Box $GITHUB_REF_NAME" --notes-file CHANGELOG.md
-          for p in laser-box-export laser-box-en laser-box-export-en; do
-            tag="$GITHUB_REF_NAME-${p#laser-box-}"
-            gh release create "$tag" "dist/$p.zip" --target "$GITHUB_SHA" --latest=false \
-              --title "Laser-Box $GITHUB_REF_NAME ($p)" --notes-file CHANGELOG.md
-          done
+        run: gh release create "$GITHUB_REF_NAME" dist/laser-box.zip dist/laser-box-en.zip dist/laser-box-export.zip dist/laser-box-export-en.zip --verify-tag --latest --title "Laser-Box $GITHUB_REF_NAME" --notes-file CHANGELOG.md
